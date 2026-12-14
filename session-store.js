@@ -1,186 +1,189 @@
 /**
  * session-store.js
- * Manages in-memory sessions for Emergent Grounds conversations
+ * In-memory state for Emergent Grounds: participants, the waiting pool and two-person rooms.
+ *
+ * A participant is identified by a secret token kept in the browser's sessionStorage, not by a
+ * socket id, so moving from the ritual page to the conversation page (a new socket) or a phone
+ * briefly losing its connection keeps the same person in the same room.
+ * Each participant also has a public id (pid) that is safe to share with the other person.
  */
 
-// Poetic name pairs for participants
-const POETIC_NAMES = [
-  ['Curious Fox', 'Listening Brook'],
-  ['Gentle Wind', 'Patient Oak'],
-  ['Quiet River', 'Thoughtful Mountain'],
-  ['Wandering Cloud', 'Steady Earth'],
-  ['Morning Light', 'Evening Shadow'],
-  ['Flowing Stream', 'Standing Stone'],
-  ['Dancing Leaf', 'Rooted Tree'],
-  ['Rising Tide', 'Distant Shore'],
-  ['Whispering Reed', 'Silent Lake'],
-  ['Soaring Hawk', 'Watching Deer']
+const crypto = require('crypto');
+
+// Identities offered at the threshold. Each room hands out four different ones,
+// two to each person, so the two people can never pick the same name.
+const IDENTITIES = [
+  { name: 'Flowing Stream', emoji: '🌊' },
+  { name: 'Standing Stone', emoji: '🪨' },
+  { name: 'Morning Dew', emoji: '💧' },
+  { name: 'Ancient Oak', emoji: '🌳' },
+  { name: 'Gentle Breeze', emoji: '🍃' },
+  { name: 'Steady Mountain', emoji: '⛰️' },
+  { name: 'Rising Mist', emoji: '🌫️' },
+  { name: 'Quiet Meadow', emoji: '🌾' },
+  { name: 'Curious Fox', emoji: '🦊' },
+  { name: 'Listening Brook', emoji: '🏞️' },
+  { name: 'Patient Moon', emoji: '🌙' },
+  { name: 'Wandering Cloud', emoji: '☁️' }
 ];
+
+const MAX_MESSAGES_PER_ROOM = 500;
+
+function randomId(bytes = 6) {
+  return crypto.randomBytes(bytes).toString('hex');
+}
+
+function shuffled(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 class SessionStore {
   constructor() {
-    // Map of roomId -> room data
-    this.rooms = new Map();
-    // Map of socketId -> { roomId, name }
-    this.participants = new Map();
+    this.participants = new Map(); // pid -> participant
+    this.tokens = new Map();       // token -> pid
+    this.rooms = new Map();        // roomId -> room
+    this.waiting = [];             // pids that finished the ritual and wait for a partner
   }
 
-  /**
-   * Create a new room or join an existing one with available space
-   * @returns {Object} Room data including roomId and assigned name
-   */
-  joinOrCreateRoom(socketId) {
-    // Find an existing room with only one participant
-    let availableRoom = null;
-    let availableRoomId = null;
+  // ── Participants ──────────────────────────────────────────
 
-    for (const [roomId, room] of this.rooms.entries()) {
-      if (room.participants.size === 1) {
-        availableRoom = room;
-        availableRoomId = roomId;
-        break;
-      }
-    }
-
-    // If no available room, create a new one
-    if (!availableRoom) {
-      const roomId = this._generateRoomId();
-      const namePair = this._getRandomNamePair();
-      
-      this.rooms.set(roomId, {
-        participants: new Set([socketId]),
-        messages: [],
-        createdAt: new Date(),
-        namePair
-      });
-
-      // Assign first name from pair
-      this.participants.set(socketId, {
-        roomId,
-        name: namePair[0]
-      });
-
-      return {
-        roomId,
-        name: namePair[0],
-        isNewRoom: true
-      };
-    }
-
-    // Join existing room
-    const namePair = availableRoom.namePair;
-    const existingParticipantName = [...availableRoom.participants].map(
-      id => this.participants.get(id).name
-    )[0];
-    
-    // Determine which name to assign (the one not taken)
-    const assignedName = namePair[0] === existingParticipantName ? namePair[1] : namePair[0];
-    
-    // Add to room
-    availableRoom.participants.add(socketId);
-    
-    // Register participant
-    this.participants.set(socketId, {
-      roomId: availableRoomId,
-      name: assignedName
-    });
-
-    return {
-      roomId: availableRoomId,
-      name: assignedName,
-      isNewRoom: false
+  createParticipant() {
+    const participant = {
+      pid: randomId(6),
+      token: randomId(16),
+      roomId: null,
+      name: null,
+      emoji: null,
+      identityOptions: [],
+      phase: 'ritual', // ritual → waiting → threshold → conversation → left
+      experienceLevel: 'experienced',
+      suggestionThreshold: 0.55,
+      socketId: null,
+      leaveTimer: null,
+      joinedConversation: false
     };
+    this.participants.set(participant.pid, participant);
+    this.tokens.set(participant.token, participant.pid);
+    return participant;
   }
 
+  getByToken(token) {
+    if (typeof token !== 'string') return null;
+    const pid = this.tokens.get(token);
+    return pid ? this.participants.get(pid) || null : null;
+  }
+
+  get(pid) {
+    return this.participants.get(pid) || null;
+  }
+
+  removeParticipant(pid) {
+    const participant = this.participants.get(pid);
+    if (!participant) return null;
+    clearTimeout(participant.leaveTimer);
+    this.waiting = this.waiting.filter(id => id !== pid);
+    this.participants.delete(pid);
+    this.tokens.delete(participant.token);
+    return participant;
+  }
+
+  // ── Pairing ───────────────────────────────────────────────
+
   /**
-   * Add a message to the room's history
+   * Put a participant who finished the ritual into the pool, and pair them with the
+   * longest-waiting connected person if there is one. Returns the new room, or null.
    */
+  enqueue(participant, isConnected) {
+    if (participant.roomId) return this.rooms.get(participant.roomId) || null;
+    participant.phase = 'waiting';
+    if (!this.waiting.includes(participant.pid)) this.waiting.push(participant.pid);
+
+    const partnerPid = this.waiting.find(pid => {
+      if (pid === participant.pid) return false;
+      const other = this.participants.get(pid);
+      return other && isConnected(other);
+    });
+    if (!partnerPid) return null;
+
+    const partner = this.participants.get(partnerPid);
+    this.waiting = this.waiting.filter(pid => pid !== participant.pid && pid !== partnerPid);
+    return this._createRoom(partner, participant);
+  }
+
+  _createRoom(first, second) {
+    const roomId = randomId(5);
+    const identities = shuffled(IDENTITIES).slice(0, 4);
+    const room = {
+      id: roomId,
+      members: [first.pid, second.pid],
+      messages: [],
+      createdAt: new Date(),
+      closed: false
+    };
+    this.rooms.set(roomId, room);
+    for (const [index, participant] of [first, second].entries()) {
+      participant.roomId = roomId;
+      participant.phase = 'threshold';
+      participant.identityOptions = identities.slice(index * 2, index * 2 + 2);
+    }
+    return room;
+  }
+
+  /** Send someone back to the pool, e.g. when their partner left before the conversation began. */
+  returnToPool(participant) {
+    participant.roomId = null;
+    participant.name = null;
+    participant.emoji = null;
+    participant.identityOptions = [];
+    participant.joinedConversation = false;
+    participant.phase = 'waiting';
+    if (!this.waiting.includes(participant.pid)) this.waiting.push(participant.pid);
+  }
+
+  // ── Rooms ─────────────────────────────────────────────────
+
+  getRoom(roomId) {
+    return this.rooms.get(roomId) || null;
+  }
+
+  partnerOf(participant) {
+    const room = this.getRoom(participant.roomId);
+    if (!room) return null;
+    const pid = room.members.find(id => id !== participant.pid);
+    return pid ? this.participants.get(pid) || null : null;
+  }
+
+  leaveRoom(participant) {
+    const room = this.getRoom(participant.roomId);
+    if (!room) return null;
+    room.members = room.members.filter(pid => pid !== participant.pid);
+    room.closed = true; // a conversation is never refilled with a stranger
+    if (room.members.length === 0) {
+      this.rooms.delete(room.id);
+      return { room, empty: true };
+    }
+    return { room, empty: false };
+  }
+
   addMessage(roomId, message) {
     const room = this.rooms.get(roomId);
-    if (room) {
-      room.messages.push({
-        ...message,
-        timestamp: new Date()
-      });
-      return true;
-    }
-    return false;
+    if (!room) return null;
+    const stored = { id: randomId(6), ...message, timestamp: new Date().toISOString() };
+    room.messages.push(stored);
+    if (room.messages.length > MAX_MESSAGES_PER_ROOM) room.messages.shift();
+    return stored;
   }
 
-  /**
-   * Get all messages for a room
-   */
   getMessages(roomId) {
     const room = this.rooms.get(roomId);
     return room ? room.messages : [];
   }
-
-  /**
-   * Get participant info by socket ID
-   */
-  getParticipant(socketId) {
-    return this.participants.get(socketId);
-  }
-
-  /**
-   * Get room data by room ID
-   */
-  getRoom(roomId) {
-    return this.rooms.get(roomId);
-  }
-
-  /**
-   * Remove a participant from their room
-   */
-  removeParticipant(socketId) {
-    const participant = this.participants.get(socketId);
-    if (!participant) return null;
-
-    const { roomId } = participant;
-    const room = this.rooms.get(roomId);
-    
-    if (room) {
-      room.participants.delete(socketId);
-      
-      // If room is empty, remove it
-      if (room.participants.size === 0) {
-        this.rooms.delete(roomId);
-      }
-    }
-    
-    this.participants.delete(socketId);
-    return participant;
-  }
-
-  /**
-   * Get all participants in a room
-   */
-  getRoomParticipants(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return [];
-    
-    return [...room.participants].map(socketId => ({
-      socketId,
-      ...this.participants.get(socketId)
-    }));
-  }
-
-  /**
-   * Generate a random room ID
-   * @private
-   */
-  _generateRoomId() {
-    return Math.random().toString(36).substring(2, 10);
-  }
-
-  /**
-   * Get a random pair of poetic names
-   * @private
-   */
-  _getRandomNamePair() {
-    const index = Math.floor(Math.random() * POETIC_NAMES.length);
-    return POETIC_NAMES[index];
-  }
 }
 
 module.exports = new SessionStore();
+module.exports.IDENTITIES = IDENTITIES;

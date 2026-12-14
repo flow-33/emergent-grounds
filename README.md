@@ -20,101 +20,51 @@ This is not about debate, winning, or agreement. It is about *emergence*. The sp
 
 ## Overview
 
-This project creates a two-person real-time conversation space moderated by an AI (OpenAI/Claude), using Socket.io and a lightweight Node.js backend. The experience is designed to foster thoughtful, present, and emotionally spacious dialogue.
+Two strangers each take a short arrival ritual (breathe, affirm, light a candle), are paired with each other, choose a name for the conversation, and talk in real time. A facilitator offers reflections and steps in gently when the tone turns sharp.
 
-## Features
+Live at **https://apps.flowfournier.com/emergent-grounds/**, behind the hub in [flow-33/flowfournier-apps](https://github.com/flow-33/flowfournier-apps).
 
-- **Real-time chat** using Socket.io
-- **Poetic participant names** assigned automatically
-- **Layered AI moderation system:**
-  - **Layer 1:** Client-side tone caution using TensorFlow.js
-  - **Layer 2:** Server-side harm detection using Perspective API
-  - **Layer 3:** Contextual + relational insight using OpenAI GPT-3.5
-- **Ritual entry & intention setting**
-- **Minimalist, calming UI** with soft colors and thoughtful spacing
+## How it works
 
-## Technical Architecture
+- **Frontend:** plain HTML, CSS and JavaScript in `public/`, styled with the flowfournier.com design system tokens (`public/css/tokens.css`).
+- **Backend:** Node.js, Express and Socket.io (`server.js`). All state is in memory (`session-store.js`), so a restart ends open conversations.
+- **Identity:** each person gets a secret token kept in the browser tab's `sessionStorage`, so moving between pages, reloading or a phone briefly dropping its connection keeps them in the same conversation. A conversation is never refilled with a stranger.
+- **Moderation, in three layers:**
+  1. While typing: a quick pattern check, shown as a gentle note above the input.
+  2. On send: Claude Haiku scores the message (`moderation.js`), with pattern matching as a fallback. A message that gets someone removed is never delivered.
+  3. Reflections and smart openings from Claude Haiku (`ai-moderator.js`, through `llm.js`), with built-in prompts as a fallback.
 
-- **Frontend**: HTML, CSS, and vanilla JavaScript
-- **Backend**: Node.js with Express
-- **Real-time Communication**: Socket.io
-- **AI Integration**: OpenAI API (optional)
-- **Session Management**: In-memory storage
+Without `ANTHROPIC_API_KEY` everything still works, using the built-in reflections and pattern matching.
 
-## Project Structure
+## Project structure
 
 ```
-root/
-├── public/                 // Static assets (HTML, CSS, JS frontend)
-│   ├── index.html          // Landing page
-│   ├── conversation.html   // Chat UI
-│   ├── manifesto.html      // Project manifesto
-│   ├── ritual.html         // Ritual entry experience
-│   ├── css/
-│   │   └── styles.css      // Styling
-│   └── js/
-│       └── harm-detection.js // Client-side tone caution (Layer 1)
-├── server.js               // Express + Socket.io server
-├── ai-moderator.js         // AI moderation logic (Layer 3)
-├── perspective-api.js      // Server-side harm detection (Layer 2)
-├── session-store.js        // Manage in-memory sessions
-├── package.json            // Dependencies
-└── .env                    // Environment variables (not in repo)
+public/
+  index.html, manifesto.html     Landing page and manifesto
+  ritual.html, js/ritual.js      Arrival ritual, waiting room, pairing, choosing a name
+  conversation.html, js/conversation.js   The conversation
+  js/eg.js                       Shared helpers: socket, animated show/hide, notices, header
+  css/tokens.css, css/styles.css Design tokens and styles
+server.js         Express + Socket.io, served under BASE_PATH
+session-store.js  Participants, waiting pool and rooms
+moderation.js     Layer 2 harm detection
+llm.js            The Claude client used by both
+ai-moderator.js   Facilitator: interventions, reflections, openings
 ```
 
-## Getting Started
+## Running locally
 
-### Prerequisites
+```
+npm install
+cp .env.example .env   # optional
+npm start
+```
 
-- Node.js (v14 or higher)
-- npm or yarn
+Open http://localhost:3000/emergent-grounds/ in two browser windows (or one normal and one private window) to be paired with yourself.
 
-### Installation
+## Deploying
 
-1. Clone the repository
-   ```
-   git clone https://github.com/yourusername/emergent-grounds.git
-   cd emergent-grounds
-   ```
-
-2. Install dependencies
-   ```
-   npm install
-   ```
-
-3. Create a `.env` file in the root directory with the following variables:
-   ```
-   PORT=3000
-   NODE_ENV=development
-   
-   # OpenAI Configuration - Layer 3: Contextual + Relational Insight
-   OPENAI_API_KEY=your_openai_api_key_here
-   OPENAI_MODEL=gpt-3.5-turbo
-   
-   # Google Perspective API Key - Layer 2: Server-Side Harm Detection
-   # Get your API key from: https://developers.perspectiveapi.com/s/docs-get-started
-   PERSPECTIVE_API_KEY=your_perspective_api_key_here
-   ```
-
-4. Start the server
-   ```
-   npm start
-   ```
-
-5. Visit `http://localhost:3000` in your browser
-
-## Usage
-
-1. Open the application in your browser
-2. Click "Enter Conversation Space"
-3. Complete the ritual entry process to set your intentions
-4. You'll be assigned a poetic name and placed in a room
-5. Wait for another participant to join, or open another browser window to simulate a second participant
-6. Begin your conversation with the support of the layered moderation system:
-   - As you type, the client-side TensorFlow.js model analyzes your message for potentially harmful content
-   - When you send a message, the server-side Perspective API performs a deeper analysis
-   - The OpenAI-powered moderator offers reflective prompts and intervenes if needed
-7. The conversation is guided by gentle AI interventions that help maintain a respectful, thoughtful space
+It runs as the `emergent-grounds` service in the Railway project behind apps.flowfournier.com, following [PUBLISHING.md](https://github.com/flow-33/flowfournier-apps/blob/main/PUBLISHING.md): no public domain, sleeping off (the conversation needs a live socket). On Railway it always listens on 8080. Set `ANTHROPIC_API_KEY` there for Claude.
 
 ## License
 

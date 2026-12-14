@@ -1,210 +1,125 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Emergent Grounds - Tending the space between us—one conversation at a time.">
-    <title>Emergent Grounds</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0a0a">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@300;400;500&display=swap">
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <title>Emergent Grounds: tending the space between us</title>
+    <meta name="description" content="A two-person conversation space with a gentle facilitator. Not a debate, a dialogue.">
 </head>
 <body>
-    <div class="background-shapes">
-        <div class="shape shape-1"></div>
-        <div class="shape shape-2"></div>
-        <div class="shape shape-3"></div>
-    </div>
-
-    <header class="site-header sticky">
-        <div class="container header-container">
-            <div class="logo">
-                <h1>Emergent Grounds</h1>
-            </div>
-            <nav class="main-nav" aria-label="Main navigation">
+    <div class="field" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="wordmark" href="./"><span class="wordmark-mark" aria-hidden="true"></span>Emergent Grounds</a>
+            <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span></span><span></span><span></span></button>
+            <nav class="nav" id="site-nav" aria-label="Main">
                 <ul class="nav-list">
-                    <li><a href="index.html" class="nav-link active">Home</a></li>
-                    <li><a href="manifesto.html" class="nav-link">Manifesto</a></li>
-                    <li><a href="#about" class="nav-link">About</a></li>
+                    <li><a class="nav-link" href="./" aria-current="page">Home</a></li>
+                    <li><a class="nav-link" href="./#about">About</a></li>
+                    <li><a class="nav-link" href="manifesto">Manifesto</a></li>
                 </ul>
+                <a class="button" href="ritual">Begin a conversation <span class="arrow" aria-hidden="true">→</span></a>
             </nav>
-            <div class="header-cta">
-                <a href="ritual.html" class="conversation-button">Enter Conversation</a>
-            </div>
-            <button class="mobile-menu-toggle" aria-label="Toggle menu">
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
         </div>
     </header>
-
-    <main>
+    <main id="main" class="page">
         <section class="hero">
-            <div class="container hero-container">
-                <div class="hero-content">
-                    <h2 class="tagline">Tending the space between us—<span class="highlight">one conversation at a time.</span></h2>
-                    <p class="hero-text">We live in a world that moves too fast to feel. Too binary to hold complexity. Too loud to hear what's soft and true.</p>
-                    <div class="hero-cta">
-                        <a href="ritual.html" class="primary-button">Start a Conversation <span class="button-arrow">→</span></a>
-                        <a href="manifesto.html" class="secondary-button">Read Our Manifesto</a>
+            <div class="container hero-grid">
+                <div>
+                    <p class="eyebrow reveal">A conversation for two</p>
+                    <h1 class="display reveal" style="--i:1">Tending the space <span class="signature">between</span> us, one conversation at a time.</h1>
+                    <p class="lede reveal" style="--i:2">We live in a world that moves too fast to feel, too binary to hold complexity, and too loud to hear what's soft and true. Here, two strangers slow down and meet.</p>
+                    <div class="actions reveal" style="--i:3">
+                        <a class="button button-primary" href="ritual">Begin a conversation <span class="arrow" aria-hidden="true">→</span></a>
+                        <a class="button" href="manifesto">Read the manifesto</a>
                     </div>
                 </div>
-                <div class="hero-visual">
-                    <div class="conversation-illustration">
-                        <div class="circle circle-1"></div>
-                        <div class="circle circle-2"></div>
-                        <div class="connection-line"></div>
-                    </div>
+                <div class="between reveal" style="--i:2" aria-hidden="true">
+                    <span class="between-circle one"></span>
+                    <span class="between-glow"></span>
+                    <span class="between-circle two"></span>
                 </div>
-            </div>
-            <div class="scroll-indicator">
-                <span>Scroll</span>
-                <div class="scroll-arrow"></div>
             </div>
         </section>
 
-        <section class="about-section" id="about">
-            <div class="container">
-                <div class="section-header reveal-on-scroll">
-                    <h2>What is Emergent Grounds?</h2>
-                </div>
-                <div class="cards-container reveal-on-scroll">
-                    <div class="feature-card">
-                        <div class="card-icon">🌱</div>
-                        <h3>Not an app, a garden</h3>
-                        <p>A space where insight blooms between us. Where we meet in our unknowing, and walk away changed.</p>
-                    </div>
-                    <div class="feature-card">
-                        <div class="card-icon">🌀</div>
-                        <h3>Not a debate, a dialogue</h3>
-                        <p>A framework for inquiry, not argument. For transformation, not transaction. For emergence, not certainty.</p>
-                    </div>
-                    <div class="feature-card">
-                        <div class="card-icon">🌟</div>
-                        <h3>Not a product, a practice</h3>
-                        <p>A way to form new neural pathways of dialogue, so we not only talk better—but see each other more fully.</p>
+        <section class="section" id="about" aria-labelledby="about-title">
+            <div class="container section-grid">
+                <p class="section-label reveal">What this is</p>
+                <div class="section-body">
+                    <h2 class="section-title reveal" id="about-title">Not a debate. A place where insight grows between two people.</h2>
+                    <div class="cards">
+                        <article class="card reveal">
+                            <span class="card-mark" aria-hidden="true">01</span>
+                            <h3>Not an app, a garden</h3>
+                            <p>A space where insight blooms between us. We meet in our unknowing, and walk away changed.</p>
+                        </article>
+                        <article class="card reveal" style="--i:1">
+                            <span class="card-mark" aria-hidden="true">02</span>
+                            <h3>Not a debate, a dialogue</h3>
+                            <p>A framework for inquiry, not argument. For transformation, not transaction. For emergence, not certainty.</p>
+                        </article>
+                        <article class="card reveal" style="--i:2">
+                            <span class="card-mark" aria-hidden="true">03</span>
+                            <h3>Not a product, a practice</h3>
+                            <p>A way to form new pathways of dialogue, so we not only talk better, but see each other more fully.</p>
+                        </article>
                     </div>
                 </div>
             </div>
         </section>
 
-        <section class="process-section">
-            <div class="container">
-                <div class="section-header reveal-on-scroll">
-                    <h2>The Conversation Journey</h2>
-                </div>
-                <div class="process-flow reveal-on-scroll">
-                    <div class="process-step">
-                        <div class="step-number">1</div>
-                        <div class="step-content">
-                            <h3>Ritual Entry</h3>
-                            <p>Set intentions and prepare for meaningful dialogue</p>
-                        </div>
-                    </div>
-                    <div class="process-step">
-                        <div class="step-number">2</div>
-                        <div class="step-content">
-                            <h3>Guided Dialogue</h3>
-                            <p>AI- or human-facilitated conversation</p>
-                        </div>
-                    </div>
-                    <div class="process-step">
-                        <div class="step-number">3</div>
-                        <div class="step-content">
-                            <h3>Reflection</h3>
-                            <p>Moments of insight and perspective shift</p>
-                        </div>
-                    </div>
-                    <div class="process-step">
-                        <div class="step-number">4</div>
-                        <div class="step-content">
-                            <h3>Integration</h3>
-                            <p>Closure and carrying forward what emerged</p>
-                        </div>
-                    </div>
+        <section class="section" aria-labelledby="journey-title">
+            <div class="container section-grid">
+                <p class="section-label reveal">How it works</p>
+                <div class="section-body">
+                    <h2 class="section-title reveal" id="journey-title">Four movements</h2>
+                    <ol class="steps">
+                        <li class="step reveal"><div><h3>Arrive</h3><p>Breathe, set your intentions and light a candle. Then you're paired with one other person.</p></div></li>
+                        <li class="step reveal" style="--i:1"><div><h3>Meet</h3><p>Choose a name for this conversation and begin, with a few openings if you want them.</p></div></li>
+                        <li class="step reveal" style="--i:2"><div><h3>Listen</h3><p>A quiet facilitator offers reflections, and steps in gently if the tone turns sharp.</p></div></li>
+                        <li class="step reveal" style="--i:3"><div><h3>Carry it forward</h3><p>Leave when it feels complete, with more questions than you came with.</p></div></li>
+                    </ol>
                 </div>
             </div>
         </section>
 
-        <section class="testimonial-section">
-            <div class="container">
-                <div class="testimonial-container reveal-on-scroll">
-                    <div class="quote-mark">"</div>
-                    <blockquote class="quote">
-                        I felt safe enough to share because you held the space with care... That felt like a quiet revolution.
-                    </blockquote>
-                    <div class="testimonial-attribution">— From the First Conversation</div>
-                </div>
+        <section class="section" aria-label="From the first conversation">
+            <div class="container section-grid">
+                <p class="section-label reveal">From the first conversation</p>
+                <figure class="section-body reveal" style="margin:0">
+                    <blockquote class="quote">“I felt safe enough to share because you held the space with care. That felt like a quiet revolution.”</blockquote>
+                    <figcaption class="quote-source">A participant in the first pilot</figcaption>
+                </figure>
             </div>
         </section>
 
-        <section class="cta-section">
-            <div class="container">
-                <div class="cta-container reveal-on-scroll">
-                    <h2>Ready to experience it?</h2>
-                    <p>If you're someone who longs for deeper conversation, we invite you to join our first circle.</p>
-                    <div class="cta-buttons">
-                        <a href="ritual.html" class="primary-button">Enter Conversation <span class="button-arrow">→</span></a>
+        <section class="section" aria-labelledby="cta-title">
+            <div class="container section-grid">
+                <p class="section-label reveal">Begin</p>
+                <div class="section-body closing">
+                    <h2 class="section-title reveal" id="cta-title">Ready when you are.</h2>
+                    <p class="reveal" style="--i:1">If you long for deeper conversation, step in. It takes about a minute to arrive, and you'll be paired with the next person who does.</p>
+                    <div class="actions reveal" style="--i:2">
+                        <a class="button button-primary" href="ritual">Begin a conversation <span class="arrow" aria-hidden="true">→</span></a>
                     </div>
                 </div>
             </div>
         </section>
     </main>
-
     <footer class="site-footer">
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-logo">
-                    <h3>Emergent Grounds</h3>
-                    <p>Tending the space between us.</p>
-                </div>
-                <div class="footer-links">
-                    <ul>
-                        <li><a href="index.html">Home</a></li>
-                        <li><a href="manifesto.html">Manifesto</a></li>
-                        <li><a href="#about">About</a></li>
-                    </ul>
-                </div>
-            </div>
-            <div class="footer-bottom">
-                <p>&copy; 2025 Emergent Grounds</p>
-            </div>
+        <div class="container footer-inner">
+            <p>Emergent Grounds. Tending the space between us.</p>
+            <p><a href="https://apps.flowfournier.com/">More from apps.flowfournier.com</a></p>
         </div>
     </footer>
-
-    <script>
-        // Mobile menu toggle
-        const menuToggle = document.querySelector('.mobile-menu-toggle');
-        const mainNav = document.querySelector('.main-nav');
-        
-        if (menuToggle && mainNav) {
-            menuToggle.addEventListener('click', () => {
-                menuToggle.classList.toggle('active');
-                mainNav.classList.toggle('active');
-            });
-        }
-        
-        // Scroll reveal animation
-        const revealElements = document.querySelectorAll('.reveal-on-scroll');
-        
-        const revealOnScroll = () => {
-            const windowHeight = window.innerHeight;
-            
-            revealElements.forEach(element => {
-                const elementTop = element.getBoundingClientRect().top;
-                if (elementTop < windowHeight - 100) {
-                    element.classList.add('revealed');
-                }
-            });
-        };
-        
-        // Initial check on page load
-        window.addEventListener('DOMContentLoaded', revealOnScroll);
-        
-        // Check on scroll
-        window.addEventListener('scroll', revealOnScroll);
-    </script>
+    <script src="js/eg.js"></script>
 </body>
 </html>
