@@ -11,7 +11,7 @@
   const state = {
     pid: null,
     name: null,
-    emoji: null,
+    avatar: null,
     experienceLevel: 'experienced',
     partner: null,
     rendered: new Set(),
@@ -60,17 +60,26 @@
   function applyState(s) {
     state.pid = s.pid;
     state.name = s.name;
-    state.emoji = s.emoji;
+    state.avatar = s.avatar;
     state.experienceLevel = s.experienceLevel;
-    setPerson($('me'), s.emoji, `${s.name || ''} (you)`, 'present');
+    setPerson($('me'), s.avatar, `${s.name || ''} (you)`, 'present');
     if (s.partner) {
       state.partner = s.partner;
-      setPerson($('partner'), s.partner.emoji, s.partner.name || 'Your partner', s.partner.present ? 'present' : 'idle');
+      setPerson($('partner'), s.partner.avatar, s.partner.name || 'Your partner', s.partner.present ? 'present' : 'idle');
     }
   }
 
-  function setPerson(el, emoji, label, presence) {
-    el.querySelector('.person-emoji').textContent = emoji || '';
+  function setPerson(el, avatar, label, presence) {
+    const slot = el.querySelector('.person-avatar');
+    if (slot.dataset.slug !== (avatar || '')) {
+      slot.dataset.slug = avatar || '';
+      slot.replaceChildren();
+      if (avatar) {
+        const svg = EG.avatar(avatar, { size: 18 });
+        svg.classList.add('is-drawing');
+        slot.appendChild(svg);
+      }
+    }
     el.querySelector('.person-name').textContent = label;
     el.dataset.state = presence;
     const words = { present: 'here', away: 'reconnecting', idle: 'not here yet', left: 'left' };
@@ -92,7 +101,8 @@
       el.classList.add(mine ? 'is-mine' : 'is-theirs');
       const meta = document.createElement('div');
       meta.className = 'message-meta';
-      meta.textContent = `${message.emoji || ''} ${mine ? 'You' : message.name}`.trim();
+      if (message.avatar) meta.appendChild(EG.avatar(message.avatar, { size: 14 }));
+      meta.append(mine ? 'You' : message.name);
       const text = document.createElement('div');
       text.className = 'message-text';
       text.textContent = message.content;
@@ -343,20 +353,20 @@
   });
 
   // ── Partner presence ───────────────────────────────────────
-  socket.on('partner_status', ({ state: presence, name, emoji }) => {
-    const partnerEmoji = emoji || (state.partner && state.partner.emoji) || '';
+  socket.on('partner_status', ({ state: presence, name, avatar }) => {
+    const partnerAvatar = avatar || (state.partner && state.partner.avatar) || '';
     const label = name || 'Your partner';
     if (presence === 'joined') {
-      state.partner = { name, emoji };
-      setPerson($('partner'), partnerEmoji, label, 'present');
+      state.partner = { name, avatar };
+      setPerson($('partner'), partnerAvatar, label, 'present');
     } else if (presence === 'away') {
-      setPerson($('partner'), partnerEmoji, label, 'away');
+      setPerson($('partner'), partnerAvatar, label, 'away');
       EG.notice(`${name}'s connection dropped. Waiting for them to come back…`);
     } else if (presence === 'back') {
-      setPerson($('partner'), partnerEmoji, label, 'present');
+      setPerson($('partner'), partnerAvatar, label, 'present');
       EG.notice(`${name} is back.`);
     } else if (presence === 'left') {
-      setPerson($('partner'), partnerEmoji, label, 'left');
+      setPerson($('partner'), partnerAvatar, label, 'left');
       showEnded(name);
     }
   });

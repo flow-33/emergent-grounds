@@ -22,11 +22,11 @@ This is not about debate, winning, or agreement. It is about *emergence*. The sp
 
 Two strangers each take a short arrival ritual (breathe, affirm, light a candle), are paired with each other, choose a name for the conversation, and talk in real time. A facilitator offers reflections and steps in gently when the tone turns sharp.
 
-Live at **https://apps.flowfournier.com/emergent-grounds/**, behind the hub in [flow-33/flowfournier-apps](https://github.com/flow-33/flowfournier-apps).
+Lives at **https://apps.briidges.world/emergent-grounds/**, behind the Briidges hub in [flow-33/briidges-apps](https://github.com/flow-33/briidges-apps). (It used to be at apps.flowfournier.com/emergent-grounds/.)
 
 ## How it works
 
-- **Frontend:** plain HTML, CSS and JavaScript in `public/`, styled with the flowfournier.com design system tokens (`public/css/tokens.css`).
+- **Frontend:** plain HTML, CSS and JavaScript in `public/`, on the Briidges design system: `public/css/tokens.css` and `motion.css` are copies of `briidges-apps/design-system/tokens/` (change them there first, then copy). Day and Night follow the system until the person picks one with the toggle; the choice is shared with the rest of apps.briidges.world. The candle's light takes its colour from `--el-fire`.
 - **Backend:** Node.js, Express and Socket.io (`server.js`). All state is in memory (`session-store.js`), so a restart ends open conversations.
 - **Identity:** each person gets a secret token kept in the browser tab's `sessionStorage`, so moving between pages, reloading or a phone briefly dropping its connection keeps them in the same conversation. A conversation is never refilled with a stranger.
 - **Moderation, in three layers:**
@@ -43,8 +43,12 @@ public/
   index.html, manifesto.html     Landing page and manifesto
   ritual.html, js/ritual.js      Arrival ritual, waiting room, pairing, choosing a name
   conversation.html, js/conversation.js   The conversation
-  js/eg.js                       Shared helpers: socket, animated show/hide, notices, header
-  css/tokens.css, css/styles.css Design tokens and styles
+  js/eg.js                       Shared helpers: socket, animated show/hide, notices, header, Day/Night
+  js/theme.js                    Picks Day or Night before the first paint
+  js/candle.js, js/avatars.js    The candle and its light, and the line-drawn avatars
+  css/tokens.css, css/motion.css Briidges tokens and motion recipes (copies, see above)
+  css/styles.css                 The app's styles, built only from those tokens
+test/e2e-two-person.js           Two people end to end, at 390 and 1440 px
 server.js         Express + Socket.io, served under BASE_PATH
 session-store.js  Participants, waiting pool and rooms
 moderation.js     Layer 2 harm detection
@@ -62,9 +66,20 @@ npm start
 
 Open http://localhost:3000/emergent-grounds/ in two browser windows (or one normal and one private window) to be paired with yourself.
 
+To test two people end to end (needs Playwright):
+
+```
+PORT=3000 node server.js
+node test/e2e-two-person.js http://localhost:3000/emergent-grounds/ /tmp/shots
+```
+
+It runs the ritual, pairing, a reload, a tone warning, a cooldown, leaving, and a third person, and saves screenshots. Point it at the live URL to test the deployed app; `THEME=night` runs it in Night.
+
 ## Deploying
 
-It runs as the `emergent-grounds` service in the Railway project behind apps.flowfournier.com, following [PUBLISHING.md](https://github.com/flow-33/flowfournier-apps/blob/main/PUBLISHING.md): no public domain, sleeping off (the conversation needs a live socket). On Railway it always listens on 8080. Set `ANTHROPIC_API_KEY` there for Claude.
+It runs as the `emergent-grounds` service on Railway (one instance, sleeping off: the conversation needs a live server). It can't be a Vercel project like the other Briidges apps, because it needs a long-running server with Socket.io and in-memory rooms. Instead the service has a public Railway domain, and the hub's `vercel.json` rewrites `apps.briidges.world/emergent-grounds/*` to it.
+
+Vercel rewrites don't pass WebSocket upgrades through, so the client starts on HTTP long-polling and upgrades only when it can (`js/eg.js`). That is fine while the app runs as a single instance; more than one would need sticky sessions. On Railway it always listens on 8080. Set `ANTHROPIC_API_KEY` there for Claude.
 
 ## License
 

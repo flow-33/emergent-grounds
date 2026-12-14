@@ -13,18 +13,18 @@ const crypto = require('crypto');
 // Identities offered at the threshold. Each room hands out four different ones,
 // two to each person, so the two people can never pick the same name.
 const IDENTITIES = [
-  { name: 'Flowing Stream', emoji: '🌊' },
-  { name: 'Standing Stone', emoji: '🪨' },
-  { name: 'Morning Dew', emoji: '💧' },
-  { name: 'Ancient Oak', emoji: '🌳' },
-  { name: 'Gentle Breeze', emoji: '🍃' },
-  { name: 'Steady Mountain', emoji: '⛰️' },
-  { name: 'Rising Mist', emoji: '🌫️' },
-  { name: 'Quiet Meadow', emoji: '🌾' },
-  { name: 'Curious Fox', emoji: '🦊' },
-  { name: 'Listening Brook', emoji: '🏞️' },
-  { name: 'Patient Moon', emoji: '🌙' },
-  { name: 'Wandering Cloud', emoji: '☁️' }
+  { name: 'Flowing Stream', avatar: 'flowing-stream' },
+  { name: 'Standing Stone', avatar: 'standing-stone' },
+  { name: 'Morning Dew', avatar: 'morning-dew' },
+  { name: 'Ancient Oak', avatar: 'ancient-oak' },
+  { name: 'Gentle Breeze', avatar: 'gentle-breeze' },
+  { name: 'Steady Mountain', avatar: 'steady-mountain' },
+  { name: 'Rising Mist', avatar: 'rising-mist' },
+  { name: 'Quiet Meadow', avatar: 'quiet-meadow' },
+  { name: 'Curious Fox', avatar: 'curious-fox' },
+  { name: 'Listening Brook', avatar: 'listening-brook' },
+  { name: 'Patient Moon', avatar: 'patient-moon' },
+  { name: 'Wandering Cloud', avatar: 'wandering-cloud' }
 ];
 
 const MAX_MESSAGES_PER_ROOM = 500;
@@ -58,7 +58,7 @@ class SessionStore {
       token: randomId(16),
       roomId: null,
       name: null,
-      emoji: null,
+      avatar: null,
       identityOptions: [],
       phase: 'ritual', // ritual → waiting → threshold → conversation → left
       experienceLevel: 'experienced',
@@ -138,7 +138,7 @@ class SessionStore {
   returnToPool(participant) {
     participant.roomId = null;
     participant.name = null;
-    participant.emoji = null;
+    participant.avatar = null;
     participant.identityOptions = [];
     participant.joinedConversation = false;
     participant.phase = 'waiting';

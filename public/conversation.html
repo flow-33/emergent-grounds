@@ -3,16 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0a0a0a">
+    <meta name="theme-color" content="#F6F4F0" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0E1416" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@300;400;500&display=swap">
+    <script src="js/theme.js"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+U:wght@100..900&display=swap">
     <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/motion.css">
     <link rel="stylesheet" href="css/styles.css">
     <title>Conversation · Emergent Grounds</title>
     <script src="socket.io/socket.io.js" defer></script>
     <script src="js/eg.js" defer></script>
+    <script src="js/avatars.js" defer></script>
     <script src="js/conversation.js" defer></script>
 </head>
 <body>
@@ -25,11 +29,11 @@
         <header class="chat-top">
             <button class="button button-quiet" type="button" id="btn-leave"><span class="arrow arrow-back" aria-hidden="true">←</span> Leave</button>
             <div class="people" aria-live="polite">
-                <span class="person person-you" id="me" data-state="present"><span class="person-dot" aria-hidden="true"></span><span class="person-emoji" aria-hidden="true"></span><span class="person-name"></span></span>
+                <span class="person person-you" id="me" data-state="present"><span class="person-dot" aria-hidden="true"></span><span class="person-avatar" aria-hidden="true"></span><span class="person-name"></span></span>
                 <span class="people-sep" aria-hidden="true">·</span>
-                <span class="person" id="partner" data-state="idle"><span class="person-dot" aria-hidden="true"></span><span class="person-emoji" aria-hidden="true"></span><span class="person-name">Waiting…</span></span>
+                <span class="person" id="partner" data-state="idle"><span class="person-dot" aria-hidden="true"></span><span class="person-avatar" aria-hidden="true"></span><span class="person-name">Waiting…</span></span>
             </div>
-            <span aria-hidden="true" style="width:44px"></span>
+            <button class="toggle" type="button" data-theme-toggle aria-pressed="false"><span class="toggle-label"></span></button>
         </header>
 
         <div class="chat-body">

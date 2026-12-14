@@ -3,16 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0a0a0a">
+    <meta name="theme-color" content="#F6F4F0" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0E1416" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@300;400;500&display=swap">
+    <script src="js/theme.js"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+U:wght@100..900&display=swap">
     <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/motion.css">
     <link rel="stylesheet" href="css/styles.css">
     <title>Arrive · Emergent Grounds</title>
     <script src="socket.io/socket.io.js" defer></script>
     <script src="js/eg.js" defer></script>
+    <script src="js/avatars.js" defer></script>
+    <script src="js/candle.js" defer></script>
     <script src="js/ritual.js" defer></script>
 </head>
 <body>
@@ -63,8 +68,8 @@
                 <h2 id="candle-title" tabindex="-1">A small light</h2>
                 <p class="lede">Light the candle for the awareness you bring to this conversation.</p>
                 <button class="candle" type="button" id="candle" aria-label="Light the candle" aria-pressed="false">
-                    <span class="candle-glow" aria-hidden="true"></span>
-                    <span class="candle-flame" aria-hidden="true"></span>
+                    <canvas class="candle-field" aria-hidden="true"></canvas>
+                    <span class="candle-light" aria-hidden="true"><span class="candle-halo"></span><span class="candle-flame"></span></span>
                     <span class="candle-wick" aria-hidden="true"></span>
                     <span class="candle-body" aria-hidden="true"></span>
                 </button>
@@ -82,7 +87,7 @@
                 <h2 id="threshold-title" tabindex="-1">Someone is here</h2>
                 <div class="threshold-mark" aria-hidden="true"><span></span><span></span></div>
                 <p class="poem">Like rivers meeting at the ocean,<br>you now step into shared stillness.</p>
-                <form id="threshold-form" style="width:100%; display:grid; gap: var(--ff-space-md)">
+                <form id="threshold-form" style="width:100%; display:grid; gap: var(--space-apart)">
                     <fieldset class="choice-group">
                         <legend>Choose your name for this conversation</legend>
                         <div class="choices" id="identity-options"></div>

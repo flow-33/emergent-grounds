@@ -112,6 +112,7 @@
   $('btn-affirm').addEventListener('click', () => go('candle'));
 
   // ── Step 4: light the candle ───────────────────────────────
+  EG.candle($('candle'));
   $('candle').addEventListener('click', () => {
     const candle = $('candle');
     if (candle.classList.contains('is-lit')) return;
@@ -153,14 +154,14 @@
       input.name = 'identity';
       input.value = String(index);
       input.required = true;
-      const emoji = document.createElement('span');
-      emoji.className = 'choice-emoji';
-      emoji.setAttribute('aria-hidden', 'true');
-      emoji.textContent = option.emoji;
+      const avatar = document.createElement('span');
+      avatar.className = 'choice-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.appendChild(EG.avatar(option.avatar, { size: 36 }));
       const name = document.createElement('span');
       name.className = 'choice-name';
       name.textContent = option.name;
-      label.append(input, emoji, name);
+      label.append(input, avatar, name);
       container.appendChild(label);
     });
     updateEnter();
@@ -183,7 +184,7 @@
       return;
     }
     enteringConversation = true;
-    document.body.style.transition = `opacity var(--ff-duration-settle) var(--ff-ease-standard)`;
+    document.body.style.transition = `opacity var(--dur-base) var(--ease-leave)`;
     document.body.style.opacity = '0';
     setTimeout(() => { window.location.href = 'conversation'; }, EG.reducedMotion.matches ? 0 : 500);
   });
