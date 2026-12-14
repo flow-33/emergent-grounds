@@ -178,5 +178,5 @@
     initReveals();
   });
 
-  window.EG = { BASE, connect, token, show, hide, swap, notice, confirm: confirmDialog, reducedMotion };
+  window.EG = Object.assign(window.EG || {}, { BASE, connect, token, show, hide, swap, notice, confirm: confirmDialog, reducedMotion });
 })();

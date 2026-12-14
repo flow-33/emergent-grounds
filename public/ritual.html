@@ -13,6 +13,8 @@
     <title>Arrive · Emergent Grounds</title>
     <script src="socket.io/socket.io.js" defer></script>
     <script src="js/eg.js" defer></script>
+    <script src="js/avatars.js" defer></script>
+    <script src="js/candle.js" defer></script>
     <script src="js/ritual.js" defer></script>
 </head>
 <body>
@@ -63,8 +65,8 @@
                 <h2 id="candle-title" tabindex="-1">A small light</h2>
                 <p class="lede">Light the candle for the awareness you bring to this conversation.</p>
                 <button class="candle" type="button" id="candle" aria-label="Light the candle" aria-pressed="false">
-                    <span class="candle-glow" aria-hidden="true"></span>
-                    <span class="candle-flame" aria-hidden="true"></span>
+                    <canvas class="candle-field" aria-hidden="true"></canvas>
+                    <span class="candle-light" aria-hidden="true"><span class="candle-halo"></span><span class="candle-flame"></span></span>
                     <span class="candle-wick" aria-hidden="true"></span>
                     <span class="candle-body" aria-hidden="true"></span>
                 </button>

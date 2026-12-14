@@ -90,7 +90,7 @@ function publicIdentity(participant) {
   return {
     pid: participant.pid,
     name: participant.name,
-    emoji: participant.emoji,
+    avatar: participant.avatar,
     phase: participant.phase,
     present: isConnected(participant) && participant.phase === 'conversation'
   };
@@ -103,7 +103,7 @@ function stateFor(participant) {
     phase: participant.phase,
     roomId: participant.roomId,
     name: participant.name,
-    emoji: participant.emoji,
+    avatar: participant.avatar,
     identityOptions: participant.identityOptions,
     experienceLevel: participant.experienceLevel,
     partner: publicIdentity(store.partnerOf(participant))
@@ -251,7 +251,7 @@ io.on('connection', (socket) => {
     const option = participant.identityOptions[Number(index)];
     if (!option) return reply(ack, { ok: false, error: 'bad_choice' });
     participant.name = option.name;
-    participant.emoji = option.emoji;
+    participant.avatar = option.avatar;
     participant.experienceLevel = experienceLevel === 'beginner' ? 'beginner' : 'experienced';
     participant.suggestionThreshold = participant.experienceLevel === 'beginner' ? 0.7 : 0.55;
     reply(ack, { ok: true, state: stateFor(participant) });
@@ -294,7 +294,7 @@ io.on('connection', (socket) => {
         `Welcome, ${participant.name}. ${partner.name} has been waiting for you.`
       ]), { personal: true }));
       emitTo(partner, 'system_message', systemMessage(`${participant.name} has arrived. The space is open.`, { personal: true }));
-      emitTo(partner, 'partner_status', { state: 'joined', name: participant.name, emoji: participant.emoji });
+      emitTo(partner, 'partner_status', { state: 'joined', name: participant.name, avatar: participant.avatar });
     } else if (partner) {
       socket.emit('system_message', systemMessage(
         `Welcome, ${participant.name}. ${partner.name || 'Your partner'} is crossing the threshold and will join you in a moment.`,
@@ -397,7 +397,7 @@ io.on('connection', (socket) => {
       type: 'participant',
       sender: participant.pid,
       name: participant.name,
-      emoji: participant.emoji,
+      avatar: participant.avatar,
       content
     };
 

@@ -472,38 +472,79 @@ main { display: block; }
 .check input:checked + .check-box::after { transform: scale(1); }
 .check input:focus-visible + .check-box { outline: var(--ff-focus-width) solid var(--ff-color-focus); outline-offset: var(--ff-focus-offset); }
 
-/* Candle */
+/* Candle. The flame follows the CodePen candle by kh-mamun (a white core with orange edges and a
+   blue root); its flicker and lean, and the light around it, follow the Briidges fire element.
+   candle.js writes --flick (how bright, 0 to 1) and --fx (which way it leans, -1 to 1). */
 .candle {
+  --flick: 0.6; --fx: 0;
   position: relative; width: 6rem; height: 11rem; margin-block: var(--ff-space-md);
   background: none; border: 0; padding: 0; cursor: pointer; color: inherit;
   display: grid; justify-items: center; align-content: end;
 }
-.candle-body {
-  width: 2.25rem; height: 6.5rem;
-  border: var(--ff-border-width) solid var(--ff-color-line-control); border-bottom: 0;
-  background: linear-gradient(to top, var(--ff-color-surface), transparent);
-  transition: border-color var(--ff-duration-quick) var(--ff-ease-standard);
-}
-.candle-wick { width: 1px; height: 0.6rem; background: var(--ff-color-text-muted); }
-.candle:hover .candle-body { border-color: var(--ff-color-accent); }
-.candle-flame {
-  position: absolute; left: 50%; bottom: 7rem; width: 1.1rem; height: 2rem; margin-left: -0.55rem;
-  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
-  background: radial-gradient(ellipse at 50% 75%, #fff 0%, #ffea00 30%, #d500f9 75%, transparent 80%);
-  transform-origin: 50% 100%;
-  transform: scale(0); opacity: 0;
-  transition: transform var(--ff-duration-reveal) var(--ff-ease-reveal), opacity var(--ff-duration-settle) var(--ff-ease-standard);
-}
-.candle-glow {
-  position: absolute; left: 50%; bottom: 6rem; width: 9rem; height: 9rem; margin-left: -4.5rem;
-  border-radius: var(--ff-radius-pill); background: radial-gradient(circle, rgb(255 234 0 / 0.18), transparent 65%);
+.candle-field {
+  position: absolute; left: 50%; bottom: -4rem; width: min(24rem, 100vw); height: 24rem;
+  transform: translateX(-50%); pointer-events: none; mix-blend-mode: screen;
   opacity: 0; transition: opacity var(--ff-duration-reveal) var(--ff-ease-standard);
 }
-.candle.is-lit .candle-flame { transform: scale(1); opacity: 1; animation: flicker 3s ease-in-out infinite var(--ff-duration-reveal); }
-.candle.is-lit .candle-glow { opacity: 1; }
+.candle-body {
+  position: relative; width: 2.25rem; height: 6.5rem;
+  border: var(--ff-border-width) solid var(--ff-color-line-control); border-bottom: 0;
+  background: linear-gradient(to top, var(--ff-color-surface), transparent);
+  transition:
+    border-color var(--ff-duration-quick) var(--ff-ease-standard),
+    box-shadow var(--ff-duration-reveal) var(--ff-ease-standard);
+}
+.candle-wick { position: relative; width: 1px; height: 0.6rem; background: var(--ff-color-text-muted); transition: background-color var(--ff-duration-reveal) var(--ff-ease-standard); }
+.candle:hover .candle-body { border-color: var(--ff-color-accent); }
+.candle:focus-visible { outline: none; }
+.candle:focus-visible .candle-body { outline: var(--ff-focus-width) solid var(--ff-color-focus); outline-offset: var(--ff-focus-offset); }
+
+/* the flame catches: it grows from the wick, then flickers */
+.candle-light {
+  position: absolute; left: 50%; bottom: 6.95rem; width: 0; height: 0;
+  transform-origin: 50% 100%; transform: scale(0); opacity: 0;
+  transition: transform var(--ff-duration-reveal) var(--ff-ease-reveal), opacity var(--ff-duration-settle) var(--ff-ease-standard);
+}
+.candle-flame {
+  position: absolute; left: -0.42rem; bottom: 0; width: 0.84rem; height: 3.6rem;
+  border-radius: 50% 50% 20% 20%;
+  background: linear-gradient(#fff 80%, transparent);
+  transform-origin: 50% 100%;
+  transform:
+    translateX(calc(var(--fx) * 1.5px))
+    rotate(calc(var(--fx) * 4deg))
+    scale(calc(0.94 + var(--flick) * 0.1), calc(0.82 + var(--flick) * 0.24));
+}
+.candle-flame::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: 0 0 12px 0 rgb(247 93 0 / 0.45), 0 -5px 4px 0 rgb(247 128 0 / calc(0.5 + var(--flick) * 0.3));
+}
+.candle-flame::after {
+  /* the blue root of the flame */
+  content: ""; position: absolute; left: 50%; bottom: 0.05rem; width: 0.6rem; height: 1.15rem; margin-left: -0.3rem;
+  border-radius: 50% 50% 35% 35%;
+  background: rgb(0 133 255 / 0.65);
+  box-shadow: 0 -10px 10px 0 rgb(220 138 12 / 0.55), inset 2px 0 2px 0 rgb(0 133 255 / 0.6), inset -2px 0 2px 0 rgb(0 133 255 / 0.6);
+  filter: blur(1px);
+}
+.candle-halo {
+  position: absolute; left: -1.6rem; bottom: -0.6rem; width: 3.2rem; height: 5.4rem;
+  border-radius: 50%; background: #ff6000; filter: blur(22px);
+  opacity: calc(0.12 + var(--flick) * 0.22);
+  transform: translateX(calc(var(--fx) * 2px));
+}
 .candle.is-lit { cursor: default; }
-@keyframes flicker { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(0.96, 1.04) rotate(-2deg); } 60% { transform: scale(1.03, 0.97) rotate(1.5deg); } }
-@media (prefers-reduced-motion: reduce) { .candle.is-lit .candle-flame { animation: none; } }
+.candle.is-lit .candle-light { transform: scale(1); opacity: 1; }
+.candle.is-lit .candle-field { opacity: 1; }
+.candle.is-lit .candle-wick { background: #2a1408; }
+/* the wax takes the light from above, flickering with it */
+.candle.is-lit .candle-body {
+  border-color: rgb(255 148 102 / calc(0.25 + var(--flick) * 0.25));
+  box-shadow: inset 0 calc(8px + var(--flick) * 8px) calc(14px + var(--flick) * 10px) calc(-8px) rgb(255 148 102 / calc(0.18 + var(--flick) * 0.22));
+}
+.candle.is-lit:hover .candle-body { border-color: rgb(255 148 102 / calc(0.25 + var(--flick) * 0.25)); }
+/* without WebGL, the halo alone carries the light */
+.candle.no-field .candle-field { display: none; }
 
 /* Waiting */
 .pulse { width: 3rem; height: 3rem; position: relative; margin-block: var(--ff-space-md); }
@@ -545,8 +586,17 @@ main { display: block; }
 .choice input { position: absolute; opacity: 0; pointer-events: none; }
 .choice:has(input:checked) { border-color: var(--ff-color-accent); color: var(--ff-color-text); background: var(--ff-color-surface-hover); }
 .choice:has(input:focus-visible) { outline: var(--ff-focus-width) solid var(--ff-color-focus); outline-offset: var(--ff-focus-offset); }
-.choice-emoji { font-size: 1.75rem; line-height: 1; transition: transform var(--ff-duration-settle) var(--ff-ease-reveal); }
-.choice:has(input:checked) .choice-emoji { transform: scale(1.15); }
+.choice-avatar { display: grid; flex: none; color: var(--ff-color-text-muted); transition: color var(--ff-duration-quick) var(--ff-ease-standard); }
+.choice:hover .choice-avatar { color: var(--ff-color-text-secondary); }
+.choice:has(input:checked) .choice-avatar { color: var(--ff-color-accent); }
+/* choosing a name draws its picture again, line by line */
+.choice:has(input:checked) .avatar path, .avatar.is-drawing path {
+  stroke-dasharray: 1; animation: avatar-draw 0.9s var(--ff-ease-reveal) both; animation-delay: calc(var(--i, 0) * 0.14s);
+}
+@keyframes avatar-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .choice:has(input:checked) .avatar path, .avatar.is-drawing path { animation: none; }
+}
 .choice-name { font-size: var(--ff-text-small); }
 .choices-wide { grid-template-columns: 1fr; }
 @media (max-width: 480px) { .choices { grid-template-columns: 1fr; } }
@@ -612,7 +662,9 @@ main { display: block; }
 .person[data-state="present"] .person-dot { background: var(--ff-color-status-live); }
 .person[data-state="away"] .person-dot { background: var(--ff-color-status-building); }
 .people-sep { color: var(--ff-color-text-muted); }
-.person-emoji { flex: none; }
+.person-avatar { display: grid; flex: none; color: var(--ff-color-text-secondary); }
+.person-you .person-avatar { color: var(--ff-color-accent); }
+.message-meta .avatar { flex: none; }
 @media (max-width: 599px) {
   .person-you .person-name { display: none; }
 }

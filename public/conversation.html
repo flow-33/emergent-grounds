@@ -13,6 +13,7 @@
     <title>Conversation · Emergent Grounds</title>
     <script src="socket.io/socket.io.js" defer></script>
     <script src="js/eg.js" defer></script>
+    <script src="js/avatars.js" defer></script>
     <script src="js/conversation.js" defer></script>
 </head>
 <body>
@@ -25,9 +26,9 @@
         <header class="chat-top">
             <button class="button button-quiet" type="button" id="btn-leave"><span class="arrow arrow-back" aria-hidden="true">←</span> Leave</button>
             <div class="people" aria-live="polite">
-                <span class="person person-you" id="me" data-state="present"><span class="person-dot" aria-hidden="true"></span><span class="person-emoji" aria-hidden="true"></span><span class="person-name"></span></span>
+                <span class="person person-you" id="me" data-state="present"><span class="person-dot" aria-hidden="true"></span><span class="person-avatar" aria-hidden="true"></span><span class="person-name"></span></span>
                 <span class="people-sep" aria-hidden="true">·</span>
-                <span class="person" id="partner" data-state="idle"><span class="person-dot" aria-hidden="true"></span><span class="person-emoji" aria-hidden="true"></span><span class="person-name">Waiting…</span></span>
+                <span class="person" id="partner" data-state="idle"><span class="person-dot" aria-hidden="true"></span><span class="person-avatar" aria-hidden="true"></span><span class="person-name">Waiting…</span></span>
             </div>
             <span aria-hidden="true" style="width:44px"></span>
         </header>
