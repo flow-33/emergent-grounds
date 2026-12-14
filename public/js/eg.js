@@ -5,6 +5,7 @@
  * - EG.show / EG.hide / EG.swap: animated visibility, so nothing pops in or out
  * - EG.notice / EG.confirm: in-page messages instead of browser alerts
  * - header, mobile menu and scroll reveals
+ * - the Day / Night toggle (Briidges: follows the system until the person chooses)
  */
 (function () {
   'use strict';
@@ -113,7 +114,10 @@
       notice('The conversation service could not load. Please refresh the page.', { kind: 'error', timeout: 0 });
       return null;
     }
-    const socket = window.io({ path: `${BASE}socket.io`, transports: ['websocket', 'polling'] });
+    // Start on HTTP long-polling and upgrade to a WebSocket only if the route allows it:
+    // apps.briidges.world reaches this server through a Vercel rewrite, which does not pass
+    // WebSocket upgrades through. Polling works there, and a direct connection still upgrades.
+    const socket = window.io({ path: `${BASE}socket.io`, transports: ['polling', 'websocket'] });
     socket.request = (event, data = {}, timeoutMs = 15000) => new Promise((resolve) => {
       socket.timeout(timeoutMs).emit(event, data, (err, response) => {
         resolve(err ? { ok: false, error: 'timeout' } : response);
@@ -156,6 +160,60 @@
     }
   }
 
+  // ── Day and Night ──────────────────────────────────────────
+  const root = document.documentElement;
+  const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+  function isNight() {
+    const t = root.dataset.theme;
+    if (t) return t === 'night' || t === 'dark';
+    return darkScheme.matches;
+  }
+  function initTheme() {
+    const buttons = document.querySelectorAll('[data-theme-toggle]');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const sync = () => {
+      const night = isNight();
+      buttons.forEach((button) => {
+        const label = button.querySelector('.toggle-label') || button;
+        const next = night ? 'day' : 'night';
+        if (!label.textContent.trim()) label.textContent = next;
+        else if (label.textContent !== next) {
+          // the label blurs out and back in, rather than jumping
+          label.classList.add('swap-text', 'out');
+          setTimeout(() => { label.textContent = next; label.classList.remove('out'); }, reducedMotion.matches ? 0 : 200);
+        }
+        button.setAttribute('aria-pressed', String(night));
+        button.setAttribute('aria-label', night ? 'Switch to Day' : 'Switch to Night');
+      });
+      if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--paper').trim() || meta.content);
+      document.dispatchEvent(new CustomEvent('eg:theme', { detail: { night } }));
+    };
+    buttons.forEach((button) => button.addEventListener('click', () => {
+      const next = isNight() ? 'day' : 'night';
+      const apply = () => {
+        root.dataset.theme = next;
+        try { localStorage.setItem('briidges-theme', next); } catch { /* private mode */ }
+        sync();
+      };
+      if (!document.startViewTransition || reducedMotion.matches) { apply(); return; }
+      // Night spreads out from where you pressed, as on the Briidges design system page
+      const r = button.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const vw = Math.max(innerWidth, root.clientWidth), vh = Math.max(innerHeight, root.clientHeight);
+      const far = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 24;
+      root.classList.add('vt-spread');
+      const vt = document.startViewTransition(apply);
+      vt.ready.then(() => {
+        root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+          { duration: 1800, easing: 'cubic-bezier(0.45, 0.05, 0.35, 1)', fill: 'forwards', pseudoElement: '::view-transition-new(root)' });
+      }).catch(() => {});
+      const done = () => root.classList.remove('vt-spread');
+      vt.finished.then(done, done);
+    }));
+    darkScheme.addEventListener('change', sync);
+    sync();
+  }
+
   function initReveals() {
     const items = document.querySelectorAll('.reveal');
     if (!('IntersectionObserver' in window) || reducedMotion.matches) {
@@ -175,6 +233,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initHeader();
+    initTheme();
     initReveals();
   });
 

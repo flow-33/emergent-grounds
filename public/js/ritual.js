@@ -184,7 +184,7 @@
       return;
     }
     enteringConversation = true;
-    document.body.style.transition = `opacity var(--ff-duration-settle) var(--ff-ease-standard)`;
+    document.body.style.transition = `opacity var(--dur-base) var(--ease-leave)`;
     document.body.style.opacity = '0';
     setTimeout(() => { window.location.href = 'conversation'; }, EG.reducedMotion.matches ? 0 : 500);
   });

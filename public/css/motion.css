@@ -1,0 +1,40 @@
+/* =============================================================
+   briidges design system · motion recipes v0.9.1
+   Built only from tokens.css. Import after it.
+   ============================================================= */
+
+/* The blur fade: how everything arrives.
+   Out of soft focus, nearly transparent, from slightly below.
+   Leaving takes the same path, a little faster.
+   Add .in to arrive; remove it to leave. */
+.arrive {
+  opacity: 0;
+  transform: translateY(var(--rise));
+  filter: blur(var(--blur-arrive));
+  transition:
+    opacity   calc(var(--dur-slow) * 0.7) var(--ease-leave),
+    transform calc(var(--dur-slow) * 0.7) var(--ease-leave),
+    filter    calc(var(--dur-slow) * 0.7) var(--ease-leave);
+  transition-delay: calc(var(--i, 0) * var(--stagger)); /* set --i on siblings to stagger them */
+}
+.arrive.in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity   var(--dur-slow) var(--ease-settle),
+    transform var(--dur-slow) var(--ease-settle),
+    filter    var(--dur-slow) var(--ease-settle);
+  transition-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+/* The swap: a line of text that changes blurs out and back in, in place. */
+.swap-text { transition: opacity var(--dur-base) var(--ease-move), filter var(--dur-base) var(--ease-move); }
+.swap-text.out { opacity: 0; filter: blur(4px); }
+
+/* Unfold: details and notes open out of soft focus. */
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); filter: blur(4px); } }
+.unfold { animation: unfold var(--dur-gentle) var(--ease-settle); }
+
+/* Reduced motion: the tokens already zero --rise, --blur-arrive and --stagger,
+   so every recipe above becomes a plain fade. Nothing else to do here. */

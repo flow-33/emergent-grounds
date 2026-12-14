@@ -5,7 +5,8 @@
  * --flick (0 to 1, how bright the flame is now) and --fx (-1 to 1, how far it leans) on the
  * candle, so the flame and the wax can follow them in CSS. The light around the flame is a
  * small port of the Briidges fire field: a warm glow from the flame, soft patches of light
- * drifting upward.
+ * drifting upward. Its colours are read from the Briidges --el-fire and --el-light tokens, so
+ * the light follows Day and Night.
  *
  * EG.candle(button) wires one candle. Add "is-lit" to the button to light it.
  */
@@ -24,6 +25,8 @@ uniform float uFlick;
 uniform float uFlame;
 uniform float uLit;
 uniform vec2 uSrc;   // the flame's centre, in pixels from the bottom left
+uniform vec3 uFire;  // --el-fire
+uniform vec3 uGold;  // --el-light
 out vec4 fragColor;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -48,7 +51,8 @@ void main() {
   float n = fbm(vec2(q.x * 1.6 + uFlame * 0.8, q.y * 1.2 - t * (0.3 + 0.35 * heat)));
   float dance = smoothstep(0.42, 0.88, n) * exp(-r * 1.6) * (0.35 + 0.65 * fl);
   float I = (glow * heat * 0.85 + dance * 0.45 * heat) * lit;
-  vec3 red = vec3(0.5, 0.09, 0.04), gold = vec3(1.0, 0.76, 0.42), col = vec3(1.0, 0.58, 0.4);
+  // dull red at the edge of the light, the fire colour in its body, gold where it is strongest
+  vec3 col = uFire, red = uFire * vec3(0.5, 0.16, 0.1), gold = mix(uGold, vec3(1.0), 0.25);
   vec3 c = mix(red, mix(col, gold, smoothstep(0.45, 1.0, I)), smoothstep(0.04, 0.45, I));
   // fade to nothing well before the edges, so the light has no frame
   vec2 e = (frag - uSrc) / uRes * vec2(2.0, 1.7);
@@ -84,9 +88,9 @@ void main() {
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       const U = {};
-      ['uRes', 'uTime', 'uFlick', 'uFlame', 'uLit', 'uSrc'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+      ['uRes', 'uTime', 'uFlick', 'uFlame', 'uLit', 'uSrc', 'uFire', 'uGold'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
       return {
-        draw({ time, flick, flame, lit, src }) {
+        draw({ time, flick, flame, lit, src, fire, gold }) {
           gl.viewport(0, 0, canvas.width, canvas.height);
           gl.useProgram(prog);
           gl.bindVertexArray(vao);
@@ -96,6 +100,8 @@ void main() {
           gl.uniform1f(U.uFlame, flame);
           gl.uniform1f(U.uLit, lit);
           gl.uniform2f(U.uSrc, src[0], src[1]);
+          gl.uniform3f(U.uFire, fire[0], fire[1], fire[2]);
+          gl.uniform3f(U.uGold, gold[0], gold[1], gold[2]);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -107,6 +113,19 @@ void main() {
     }
   }
 
+  // A CSS colour token as [r, g, b] from 0 to 1, resolved by the browser (hex, rgb() or color-mix()).
+  let probe = null;
+  function tokenRgb(name, fallback) {
+    if (!probe) {
+      probe = document.createElement('span');
+      probe.hidden = true;
+      document.body.appendChild(probe);
+    }
+    probe.style.color = `var(${name}, ${fallback})`;
+    const m = getComputedStyle(probe).color.match(/[\d.]+/g);
+    return m ? m.slice(0, 3).map((v) => Number(v) / 255) : [1, 0.58, 0.4];
+  }
+
   function candle(button) {
     const canvas = button.querySelector('.candle-field');
     const flameEl = button.querySelector('.candle-flame');
@@ -116,6 +135,15 @@ void main() {
     if (!field) button.classList.add('no-field');
 
     let raf = 0, last = 0, T = 0, flick = 0.6, flame = 0, lit = 0, litAt = 0, src = [0, 0];
+    let fire = [1, 0.58, 0.4], gold = [0.88, 0.66, 0.3];
+    const readColours = () => {
+      fire = tokenRgb('--el-fire', '#FF9466');
+      gold = tokenRgb('--el-light', '#E0A84D');
+    };
+    readColours();
+    // Day and Night change the tokens: follow them, whether the system or the person changes it
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { readColours(); start(); });
+    document.addEventListener('eg:theme', () => { readColours(); start(); });
 
     function size() {
       if (!field) return;
@@ -152,7 +180,7 @@ void main() {
       }
       button.style.setProperty('--flick', flick.toFixed(3));
       button.style.setProperty('--fx', (flame / 0.23).toFixed(3));
-      if (field) field.draw({ time: T, flick, flame, lit, src });
+      if (field) field.draw({ time: T, flick, flame, lit, src, fire, gold });
       if (!reduced.matches) raf = requestAnimationFrame(frame);
     }
 
