@@ -1,341 +1,105 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Emergent Grounds | Entry Ritual</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0a0a">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&family=Nunito:wght@300;400;600&display=swap" rel="stylesheet">
-    <!-- Socket.io client library -->
-    <script src="/socket.io/socket.io.js"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@300;400;500&display=swap">
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <title>Arrive · Emergent Grounds</title>
+    <script src="socket.io/socket.io.js" defer></script>
+    <script src="js/eg.js" defer></script>
+    <script src="js/ritual.js" defer></script>
 </head>
-<body class="ritual-page">
-    <div class="ritual-container">
-        <div class="ritual-header">
-            <a href="index.html" class="back-link">← Return Home</a>
+<body>
+    <div class="field" aria-hidden="true"></div>
+    <div class="ritual">
+        <div class="ritual-top">
+            <a class="text-link" href="./" id="leave-link"><span class="arrow arrow-back" aria-hidden="true">←</span> Home</a>
+            <ol class="progress" aria-label="Progress" id="progress">
+                <li class="is-current"><span class="sr-only">Arrive</span></li>
+                <li><span class="sr-only">Breathe</span></li>
+                <li><span class="sr-only">Affirm</span></li>
+                <li><span class="sr-only">Light</span></li>
+                <li><span class="sr-only">Meet</span></li>
+            </ol>
         </div>
 
-        <!-- Step 1: Initial welcome -->
-        <div class="ritual-step" id="step-welcome">
-            <h1>You are about to enter a space for shared presence.</h1>
-            <p>Before joining the conversation, let's take a moment to prepare.</p>
-            <button class="ritual-button" id="btn-start-ritual">Begin</button>
-        </div>
+        <main class="ritual-stage" id="main">
+            <section class="ritual-step" id="step-welcome" data-progress="0" aria-labelledby="welcome-title">
+                <h1 id="welcome-title">You are about to enter a space for shared presence.</h1>
+                <p class="lede">Before you meet the other person, let's take a minute to arrive.</p>
+                <button class="button button-primary" type="button" id="btn-begin">Begin <span class="arrow" aria-hidden="true">→</span></button>
+            </section>
 
-        <!-- Step 2: Breathing exercise -->
-        <div class="ritual-step hidden" id="step-breathing">
-            <h2>Take a moment to breathe</h2>
-            <div class="breathing-circle">
-                <div class="circle-text">Breathe</div>
-            </div>
-            <p class="breathing-instruction">Follow the circle as it expands and contracts</p>
-            <button class="ritual-button" id="btn-after-breathing">Continue</button>
-        </div>
-
-        <!-- Step 3: Affirmations -->
-        <div class="ritual-step hidden" id="step-affirmations">
-            <h2>Personal Affirmations</h2>
-            <p>Please confirm each statement to proceed:</p>
-            
-            <div class="affirmation-container">
-                <label class="affirmation-checkbox">
-                    <input type="checkbox" id="affirmation1">
-                    <span>I enter this space with openness</span>
-                </label>
-                
-                <label class="affirmation-checkbox">
-                    <input type="checkbox" id="affirmation2">
-                    <span>I will meet the other with care, not assumptions</span>
-                </label>
-                
-                <label class="affirmation-checkbox">
-                    <input type="checkbox" id="affirmation3">
-                    <span>I leave behind my urgency. I bring presence</span>
-                </label>
-            </div>
-            
-            <button class="ritual-button" id="btn-confirm-affirmations" disabled>Affirm & Continue</button>
-        </div>
-
-        <!-- Step 4: Symbolic action -->
-        <div class="ritual-step hidden" id="step-symbolic">
-            <h2>A Symbolic Gesture</h2>
-            <p>Click to light a candle, symbolizing the light of awareness you bring to this conversation.</p>
-            
-            <div class="candle-container">
-                <div class="candle" id="candle">
-                    <div class="candle-body"></div>
-                    <div class="candle-flame hidden"></div>
+            <section class="ritual-step" id="step-breathing" data-progress="1" aria-labelledby="breathing-title" hidden>
+                <h2 id="breathing-title" tabindex="-1">Take a breath</h2>
+                <p class="lede">Breathe in as the circle grows, and out as it settles.</p>
+                <div class="breath" id="breath" aria-hidden="true">
+                    <span class="breath-core"></span>
+                    <span class="breath-ring"></span>
+                    <span class="breath-label" id="breath-label">In</span>
                 </div>
-            </div>
-            
-            <button class="ritual-button hidden" id="btn-after-symbolic">Continue</button>
-        </div>
+                <button class="button" type="button" id="btn-after-breathing" disabled>Continue <span class="arrow" aria-hidden="true">→</span></button>
+                <p class="hint" id="breath-hint" aria-live="polite">Stay for one breath.</p>
+            </section>
 
-        <!-- Step 5: Waiting for other participant -->
-        <div class="ritual-step hidden" id="step-waiting">
-            <h2>Waiting Room</h2>
-            <p>You have completed your preparation ritual.</p>
-            <p>Waiting for the other participant to complete their ritual...</p>
-            <div class="loading-spinner"></div>
-        </div>
+            <section class="ritual-step" id="step-affirmations" data-progress="2" aria-labelledby="affirm-title" hidden>
+                <h2 id="affirm-title" tabindex="-1">Three intentions</h2>
+                <p class="lede">Read each one, and confirm it if it's true for you.</p>
+                <div class="affirmations">
+                    <label class="check"><input type="checkbox" class="affirmation"><span class="check-box" aria-hidden="true"></span><span>I enter this space with openness.</span></label>
+                    <label class="check"><input type="checkbox" class="affirmation"><span class="check-box" aria-hidden="true"></span><span>I will meet the other with care, not assumptions.</span></label>
+                    <label class="check"><input type="checkbox" class="affirmation"><span class="check-box" aria-hidden="true"></span><span>I leave behind my urgency. I bring presence.</span></label>
+                </div>
+                <button class="button" type="button" id="btn-affirm" disabled>Affirm and continue <span class="arrow" aria-hidden="true">→</span></button>
+            </section>
 
-        <!-- Step 6: Threshold moment (when both are ready) -->
-        <div class="ritual-step hidden" id="step-threshold">
-            <h2>Threshold Moment</h2>
-            <div class="threshold-animation">
-                <div class="threshold-circle"></div>
-            </div>
-            <p class="threshold-poem">Like rivers meeting at the ocean,<br>you now step into shared stillness.</p>
-            
-            <!-- Name and emoji selection -->
-            <div class="name-emoji-selection">
-                <h3>Choose your identity for this conversation:</h3>
-                <div class="name-emoji-options" id="name-emoji-options">
-                    <!-- Options will be dynamically inserted here -->
-                </div>
-            </div>
-            
-            <div class="experience-selection">
-                <h3>How experienced are you with Emergent Grounds?</h3>
-                <div class="experience-options">
-                    <label class="experience-option">
-                        <input type="radio" name="experience" value="beginner">
-                        <span>I'm new (help me set the tone)</span>
-                    </label>
-                    <label class="experience-option">
-                        <input type="radio" name="experience" value="experienced">
-                        <span>I'm experienced (standard experience)</span>
-                    </label>
-                </div>
-            </div>
-            
-            <button class="ritual-button" id="btn-enter-conversation" disabled>Enter Conversation</button>
-        </div>
+            <section class="ritual-step" id="step-candle" data-progress="3" aria-labelledby="candle-title" hidden>
+                <h2 id="candle-title" tabindex="-1">A small light</h2>
+                <p class="lede">Light the candle for the awareness you bring to this conversation.</p>
+                <button class="candle" type="button" id="candle" aria-label="Light the candle" aria-pressed="false">
+                    <span class="candle-glow" aria-hidden="true"></span>
+                    <span class="candle-flame" aria-hidden="true"></span>
+                    <span class="candle-wick" aria-hidden="true"></span>
+                    <span class="candle-body" aria-hidden="true"></span>
+                </button>
+                <button class="button button-primary" type="button" id="btn-after-candle" hidden>I'm ready to meet someone <span class="arrow" aria-hidden="true">→</span></button>
+            </section>
+
+            <section class="ritual-step" id="step-waiting" data-progress="4" aria-labelledby="waiting-title" hidden>
+                <h2 id="waiting-title" tabindex="-1">Waiting for someone to meet</h2>
+                <div class="pulse" aria-hidden="true"></div>
+                <p class="lede" id="waiting-text" aria-live="polite">You've arrived. As soon as another person finishes their arrival, you'll meet here.</p>
+                <p class="hint">Keep this page open. You can leave at any time.</p>
+            </section>
+
+            <section class="ritual-step" id="step-threshold" data-progress="4" aria-labelledby="threshold-title" hidden>
+                <h2 id="threshold-title" tabindex="-1">Someone is here</h2>
+                <div class="threshold-mark" aria-hidden="true"><span></span><span></span></div>
+                <p class="poem">Like rivers meeting at the ocean,<br>you now step into shared stillness.</p>
+                <form id="threshold-form" style="width:100%; display:grid; gap: var(--ff-space-md)">
+                    <fieldset class="choice-group">
+                        <legend>Choose your name for this conversation</legend>
+                        <div class="choices" id="identity-options"></div>
+                    </fieldset>
+                    <fieldset class="choice-group">
+                        <legend>Have you been here before?</legend>
+                        <div class="choices choices-wide">
+                            <label class="choice"><input type="radio" name="experience" value="beginner" required><span class="choice-name">This is new to me. Help me set the tone.</span></label>
+                            <label class="choice"><input type="radio" name="experience" value="experienced"><span class="choice-name">I've done this before.</span></label>
+                        </div>
+                    </fieldset>
+                    <div style="display:grid; justify-items:center">
+                        <button class="button button-primary" type="submit" id="btn-enter" disabled>Enter the conversation <span class="arrow" aria-hidden="true">→</span></button>
+                    </div>
+                </form>
+            </section>
+        </main>
     </div>
-
-    <script>
-        // Socket.io connection
-        const socket = io();
-        
-        // DOM elements for ritual steps
-        const stepWelcome = document.getElementById('step-welcome');
-        const stepBreathing = document.getElementById('step-breathing');
-        const stepAffirmations = document.getElementById('step-affirmations');
-        const stepSymbolic = document.getElementById('step-symbolic');
-        const stepWaiting = document.getElementById('step-waiting');
-        const stepThreshold = document.getElementById('step-threshold');
-        
-        // Buttons
-        const btnStartRitual = document.getElementById('btn-start-ritual');
-        const btnAfterBreathing = document.getElementById('btn-after-breathing');
-        const btnConfirmAffirmations = document.getElementById('btn-confirm-affirmations');
-        const btnAfterSymbolic = document.getElementById('btn-after-symbolic');
-        const btnEnterConversation = document.getElementById('btn-enter-conversation');
-        
-        // Affirmation checkboxes
-        const affirmation1 = document.getElementById('affirmation1');
-        const affirmation2 = document.getElementById('affirmation2');
-        const affirmation3 = document.getElementById('affirmation3');
-        
-        // Candle elements
-        const candle = document.getElementById('candle');
-        const candleFlame = document.querySelector('.candle-flame');
-        
-        // Breathing circle
-        const breathingCircle = document.querySelector('.breathing-circle');
-        
-        // Ritual state
-        let roomId = null;
-        let participantName = null;
-        let selectedEmoji = null;
-        
-        // Name-emoji pairs for selection
-        const nameEmojiPairs = [
-            { name: "Flowing Stream", emoji: "🌊" },
-            { name: "Standing Stone", emoji: "🪨" },
-            { name: "Morning Dew", emoji: "💧" },
-            { name: "Ancient Oak", emoji: "🌳" },
-            { name: "Gentle Breeze", emoji: "🍃" },
-            { name: "Steady Mountain", emoji: "⛰️" },
-            { name: "Rising Mist", emoji: "🌫️" },
-            { name: "Quiet Meadow", emoji: "🌾" }
-        ];
-        
-        // Helper function to show a step and hide others
-        function showStep(stepToShow) {
-            // Hide all steps
-            [stepWelcome, stepBreathing, stepAffirmations, stepSymbolic, stepWaiting, stepThreshold].forEach(step => {
-                step.classList.add('hidden');
-            });
-            
-            // Show the requested step
-            stepToShow.classList.remove('hidden');
-        }
-        
-        // Step 1: Start ritual button
-        btnStartRitual.addEventListener('click', () => {
-            showStep(stepBreathing);
-            startBreathingAnimation();
-            
-            // Disable the continue button initially
-            btnAfterBreathing.disabled = true;
-            
-            // Enable the continue button after 5 seconds
-            setTimeout(() => {
-                btnAfterBreathing.disabled = false;
-                btnAfterBreathing.classList.add('active');
-            }, 5000);
-        });
-        
-        // Step 2: Breathing animation
-        function startBreathingAnimation() {
-            breathingCircle.classList.add('animate-breathing');
-        }
-        
-        // After breathing
-        btnAfterBreathing.addEventListener('click', () => {
-            breathingCircle.classList.remove('animate-breathing');
-            showStep(stepAffirmations);
-        });
-        
-        // Step 3: Check if all affirmations are checked
-        function checkAffirmations() {
-            if (affirmation1.checked && affirmation2.checked && affirmation3.checked) {
-                btnConfirmAffirmations.disabled = false;
-            } else {
-                btnConfirmAffirmations.disabled = true;
-            }
-        }
-        
-        affirmation1.addEventListener('change', checkAffirmations);
-        affirmation2.addEventListener('change', checkAffirmations);
-        affirmation3.addEventListener('change', checkAffirmations);
-        
-        // After affirmations
-        btnConfirmAffirmations.addEventListener('click', () => {
-            showStep(stepSymbolic);
-        });
-        
-        // Step 4: Symbolic action (light candle)
-        candle.addEventListener('click', () => {
-            candleFlame.classList.remove('hidden');
-            candle.classList.add('lit');
-            
-            // Show continue button after candle is lit
-            setTimeout(() => {
-                btnAfterSymbolic.classList.remove('hidden');
-            }, 1500);
-        });
-        
-        // After symbolic action
-        btnAfterSymbolic.addEventListener('click', () => {
-            showStep(stepWaiting);
-            
-            // Notify server that ritual is complete
-            socket.emit('ritual_complete');
-        });
-        
-        // Socket event handlers
-        socket.on('connect', () => {
-            console.log('Connected to server');
-        });
-        
-        // When both participants have completed the ritual
-        socket.on('ritual_both_complete', (data) => {
-            console.log('Both participants completed ritual:', data);
-            roomId = data.roomId;
-            participantName = data.name;
-            
-            // Show threshold moment
-            showStep(stepThreshold);
-            
-            // Start threshold animation
-            document.querySelector('.threshold-circle').classList.add('animate-threshold');
-            
-            // Generate name-emoji options
-            generateNameEmojiOptions();
-        });
-        
-        // Generate random name-emoji options for selection
-        function generateNameEmojiOptions() {
-            const optionsContainer = document.getElementById('name-emoji-options');
-            optionsContainer.innerHTML = '';
-            
-            // Shuffle the array and take the first 2 options
-            const shuffled = [...nameEmojiPairs].sort(() => 0.5 - Math.random());
-            const options = shuffled.slice(0, 2);
-            
-            options.forEach(option => {
-                const optionElement = document.createElement('div');
-                optionElement.className = 'name-emoji-option';
-                optionElement.innerHTML = `
-                    <div class="emoji">${option.emoji}</div>
-                    <div class="name">${option.name}</div>
-                `;
-                
-                // Add click handler
-                optionElement.addEventListener('click', () => {
-                    // Remove selected class from all options
-                    document.querySelectorAll('.name-emoji-option').forEach(el => {
-                        el.classList.remove('selected');
-                    });
-                    
-                    // Add selected class to this option
-                    optionElement.classList.add('selected');
-                    
-                    // Store the selection
-                    participantName = option.name;
-                    selectedEmoji = option.emoji;
-                    
-                    // Check if we can enable the continue button
-                    checkThresholdComplete();
-                });
-                
-                optionsContainer.appendChild(optionElement);
-            });
-        }
-        
-        // Check if both name/emoji and experience level are selected
-        function checkThresholdComplete() {
-            const experienceSelected = document.querySelector('input[name="experience"]:checked');
-            btnEnterConversation.disabled = !(selectedEmoji && experienceSelected);
-        }
-        
-        // Experience level selection
-        const experienceRadios = document.querySelectorAll('input[name="experience"]');
-        experienceRadios.forEach(radio => {
-            radio.addEventListener('change', () => {
-                // Check if we can enable the continue button
-                checkThresholdComplete();
-            });
-        });
-        
-        // Enter conversation
-        btnEnterConversation.addEventListener('click', () => {
-            // Get the selected experience level
-            const selectedExperience = document.querySelector('input[name="experience"]:checked').value;
-            const suggestionThreshold = selectedExperience === 'beginner' ? 0.70 : 0.55;
-            
-            // Store ritual completion, name, emoji, and experience level in session storage
-            sessionStorage.setItem('ritualComplete', 'true');
-            sessionStorage.setItem('roomId', roomId);
-            sessionStorage.setItem('participantName', participantName);
-            sessionStorage.setItem('participantEmoji', selectedEmoji);
-            sessionStorage.setItem('experienceLevel', selectedExperience);
-            sessionStorage.setItem('suggestionThreshold', suggestionThreshold);
-            
-            // Redirect to conversation page
-            window.location.href = 'conversation.html';
-        });
-        
-        // Handle errors
-        socket.on('error', (error) => {
-            console.error('Socket error:', error);
-            alert(`Error: ${error.message}`);
-        });
-    </script>
 </body>
 </html>

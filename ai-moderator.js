@@ -4,12 +4,15 @@
  * 
  * Updated with layered moderation system:
  * - Layer 1: Client-side tone caution (TensorFlow.js) - implemented in public/js/harm-detection.js
- * - Layer 2: Server-side harm detection (Perspective API) - implemented here
- * - Layer 3: Contextual + relational insight (OpenAI GPT-3.5) - enhanced here
+ * - Layer 2: Server-side harm detection (OpenAI moderation, see moderation.js)
+ * - Layer 3: Contextual + relational insight (OpenAI chat model) - enhanced here
  */
 
 const { OpenAI } = require('openai');
-const perspectiveAPI = require('./perspective-api');
+const moderation = require('./moderation');
+
+// gpt-3.5-turbo was shut down on 23 October 2026. Override with OPENAI_MODEL.
+const DEFAULT_MODEL = 'gpt-6-luna';
 
 // Initialize OpenAI client if API key is available
 let openai = null;
@@ -18,7 +21,9 @@ let useOpenAI = true; // Flag to control whether to attempt using OpenAI
 try {
   if (process.env.OPENAI_API_KEY) {
     openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY
+      apiKey: process.env.OPENAI_API_KEY,
+      maxRetries: 1,
+      timeout: 20000
     });
     console.log('OpenAI client initialized successfully');
   }
@@ -223,6 +228,17 @@ class AIModerator {
    * @param {string} userId - The user identifier
    * @param {string} starter - The starter text that was used
    */
+  clearRoom(roomId) {
+    for (const value of Object.values(this)) {
+      if (value instanceof Map) value.delete(roomId);
+    }
+    userCooldowns.delete(roomId);
+  }
+
+  isUserInCooldown(roomId, userId) {
+    return this._isUserInCooldown(roomId, userId);
+  }
+
   markStarterAsUsed(roomId, userId, starter) {
     console.log(`[AI Moderator] Marking starter as used by user ${userId}: "${starter.substring(0, 30)}..."`);
     
@@ -288,7 +304,7 @@ class AIModerator {
    * @param {object} message - The message object
    * @returns {Promise<object|null>} AI response or null if no moderation needed
    */
-  async processMessage(roomId, message) {
+  async processMessage(roomId, message, options = {}) {
     console.log(`[AI Moderator] Processing message in room ${roomId}`);
     console.log(`[AI Moderator] OpenAI client initialized: ${openai !== null}`);
     
@@ -342,7 +358,7 @@ class AIModerator {
     }
     
     // Check if Guardian AI intervention is needed
-    const guardianResponse = this._checkGuardianIntervention(roomId, message);
+    const guardianResponse = await this._checkGuardianIntervention(roomId, message);
     if (guardianResponse) {
       console.log(`[AI Moderator] Guardian AI intervention triggered: ${guardianResponse.content}`);
       return guardianResponse;
@@ -357,6 +373,12 @@ class AIModerator {
         isModerator: true, // Flag to distinguish moderator messages from system messages
         metadata: { cooldown: true }
       };
+    }
+    
+    // The message passed the guardian checks: let the server deliver it now,
+    // before any (slower) reflection is generated.
+    if (typeof options.onCleared === 'function') {
+      options.onCleared();
     }
     
     // Increment message counter for reflections
@@ -636,7 +658,7 @@ class AIModerator {
     };
     
     // Get model from environment variables or use default
-    const model = process.env.OPENAI_MODEL || 'gpt-3.5-turbo';
+    const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
     console.log(`[AI Moderator] Using model: ${model} for smart suggestions`);
     
     // Add retry logic
@@ -650,15 +672,14 @@ class AIModerator {
         const response = await openai.chat.completions.create({
           model: model,
           messages: [systemPrompt, ...formattedContext],
-          max_tokens: 150,
-          temperature: 0.7
+          max_completion_tokens: 400
         });
         
         // Log token usage
-        console.log(`[AI Moderator] Token usage - Prompt: ${response.usage.prompt_tokens}, Completion: ${response.usage.completion_tokens}, Total: ${response.usage.total_tokens}`);
+        console.log(`[AI Moderator] Token usage - Prompt: ${response.usage?.prompt_tokens}, Completion: ${response.usage?.completion_tokens}, Total: ${response.usage?.total_tokens}`);
         
         // Parse the JSON response
-        const content = response.choices[0].message.content.trim();
+        const content = (response.choices[0]?.message?.content || "").trim();
         console.log(`[AI Moderator] Raw response content: "${content}"`); // Log the raw content
         
         let suggestions;
@@ -1042,58 +1063,19 @@ class AIModerator {
     // Get current disruption score
     let disruptionScore = this.userDisruptionScores.get(roomId).get(senderId);
     
-    // Layer 2: Server-side harm detection using Perspective API
-    let perspectiveResult = null;
+    // Layer 2: Server-side harm detection (scores are plain numbers from 0 to 1)
+    let scores = {};
     try {
-      perspectiveResult = await perspectiveAPI.analyzeText(content);
-      console.log(`[Guardian AI] Perspective API analysis:`, 
-        Object.entries(perspectiveResult.attributeScores || {})
-          .map(([attr, score]) => {
-            // Check if score is a number before using toFixed
-            return `${attr}: ${typeof score === 'number' ? score.toFixed(2) : score}`;
-          })
-          .join(', ')
-      );
+      const result = await moderation.analyzeText(content);
+      scores = result.attributeScores || {};
     } catch (error) {
-      console.error(`[Guardian AI] Error analyzing text with Perspective API:`, error);
-      // Continue with other checks if Perspective API fails
+      console.error(`[Guardian AI] Moderation check failed:`, error.message);
     }
-    
-    // Check for trigger conditions
-    
-    // 1. Check for harmful content using Perspective API
-    let hasProfanity = false;
-    let hasIdentityAttack = false;
-    let hasThreat = false;
-    let hasSevereToxicity = false;
-    
-    if (perspectiveResult && !perspectiveResult.error) {
-      // Check for specific attributes
-      const scores = perspectiveResult.attributeScores;
-      
-      if (scores.PROFANITY && scores.PROFANITY >= 0.8) {
-        hasProfanity = true;
-        console.log(`[Guardian AI] Profanity detected by Perspective API: ${scores.PROFANITY.toFixed(2)}`);
-      }
-      
-      if (scores.IDENTITY_ATTACK && scores.IDENTITY_ATTACK >= 0.8) {
-        hasIdentityAttack = true;
-        console.log(`[Guardian AI] Identity attack detected by Perspective API: ${scores.IDENTITY_ATTACK.toFixed(2)}`);
-      }
-      
-      if (scores.THREAT && scores.THREAT >= 0.8) {
-        hasThreat = true;
-        console.log(`[Guardian AI] Threat detected by Perspective API: ${scores.THREAT.toFixed(2)}`);
-      }
-      
-      if (scores.SEVERE_TOXICITY && scores.SEVERE_TOXICITY >= 0.8) {
-        hasSevereToxicity = true;
-        console.log(`[Guardian AI] Severe toxicity detected by Perspective API: ${scores.SEVERE_TOXICITY.toFixed(2)}`);
-      }
-    } else {
-      // Fall back to basic pattern matching if Perspective API fails
-      hasProfanity = this._containsProfanity(content);
-    }
+    const hasProfanity = (scores.PROFANITY || 0) >= 0.8 || this._containsProfanity(content);
+    const hasIdentityAttack = (scores.IDENTITY_ATTACK || 0) >= 0.8;
+    const hasThreat = (scores.THREAT || 0) >= 0.8;
+    const hasSevereToxicity = (scores.SEVERE_TOXICITY || 0) >= 0.8;
+    const hasInsult = (scores.INSULT || 0) >= 0.8;
     
     // 2. Check for message dominance (more than 4 messages in a row)
     const hasMessageDominance = consecutiveCount > 4;
@@ -1106,7 +1088,7 @@ class AIModerator {
     
     // Apply disruption score decay for good behavior
     // If this is not a problematic message, gradually reduce the disruption score
-    if (!hasProfanity && !hasIdentityAttack && !hasThreat && !hasSevereToxicity && 
+    if (!hasProfanity && !hasInsult && !hasIdentityAttack && !hasThreat && !hasSevereToxicity && 
         !hasAggressiveTone && !isLowQuality && consecutiveCount <= 3) {
       // Decay by 0.5 points per good message, but never below 0
       if (disruptionScore > 0) {
@@ -1119,6 +1101,11 @@ class AIModerator {
     if (hasProfanity) {
       disruptionScore += 3;
       console.log(`[Guardian AI] Profanity detected, adding 3 to disruption score (now ${disruptionScore})`);
+    }
+    
+    if (hasInsult) {
+      disruptionScore += 3;
+      console.log(`[Guardian AI] Insult detected, adding 3 to disruption score (now ${disruptionScore})`);
     }
     
     if (hasIdentityAttack) {
@@ -1166,6 +1153,14 @@ class AIModerator {
       interventionLevel = 'mirror';
     } else if (disruptionScore >= 3) {
       interventionLevel = 'soft';
+    }
+    
+    // Only intervene on a message that is itself a problem; a past score alone is not a reason
+    // to interrupt someone who is now speaking with care.
+    const messageHasIssue = hasProfanity || hasInsult || hasIdentityAttack || hasThreat || hasSevereToxicity ||
+      hasAggressiveTone || hasMessageDominance || (isLowQuality && consecutiveCount > 2);
+    if (!messageHasIssue) {
+      interventionLevel = null;
     }
     
     // Check if we've already intervened recently
@@ -1228,7 +1223,7 @@ class AIModerator {
       senderId, 
       {
         hasAggressiveTone,
-        hasProfanity,
+        hasProfanity: hasProfanity || hasInsult,
         hasSevereToxicity,
         hasIdentityAttack,
         hasThreat,
@@ -1246,7 +1241,9 @@ class AIModerator {
       this.lastInterventionTime.get(roomId).set(senderId, history.length);
       
       // Get random intervention message for this level and tone
-      const messages = this.interventionMessages[currentTone][interventionLevel];
+      // "mirror" messages talk about balance, so only use them when someone is dominating
+      const messageKey = (interventionLevel === 'mirror' && !hasMessageDominance) ? 'soft' : interventionLevel;
+      const messages = this.interventionMessages[currentTone][messageKey];
       const randomIndex = Math.floor(Math.random() * messages.length);
       
       // For force disconnect, return special metadata
@@ -1474,7 +1471,7 @@ class AIModerator {
     const distressPatterns = [
       /\b(i feel|i am|i'm) (attacked|unsafe|uncomfortable|offended)\b/i,
       /\bthis (is|feels) (uncomfortable|unsafe|hostile)\b/i,
-      /\b(stop|please stop|don't)\b/i,
+      /\b(please stop|stop it|stop that)\b/i,
       /\byou('re| are) (attacking|insulting|offending) me\b/i,
       /\bthat('s| is) (hurtful|mean|rude|offensive)\b/i,
       /\bi('m| am) (hurt|upset|offended)\b/i
@@ -1575,23 +1572,22 @@ class AIModerator {
     };
     
     // Get model from environment variables or use default
-    const model = process.env.OPENAI_MODEL || 'gpt-3.5-turbo';
+    const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
     console.log(`[AI Moderator] Using model: ${model}`);
     
     // Generate completion
     const response = await openai.chat.completions.create({
       model: model,
       messages: [systemPrompt, ...formattedHistory],
-      max_tokens: 100,
-      temperature: 0.7
+      max_completion_tokens: 300
     });
     
     // Log token usage
-    console.log(`[AI Moderator] Token usage - Prompt: ${response.usage.prompt_tokens}, Completion: ${response.usage.completion_tokens}, Total: ${response.usage.total_tokens}`);
+    console.log(`[AI Moderator] Token usage - Prompt: ${response.usage?.prompt_tokens}, Completion: ${response.usage?.completion_tokens}, Total: ${response.usage?.total_tokens}`);
     
     const result = {
       type: 'system',
-      content: response.choices[0].message.content.trim(),
+      content: (response.choices[0]?.message?.content || "").trim(),
       isModerator: true // Flag to distinguish moderator messages from system messages
     };
     

@@ -1,0 +1,127 @@
+/* Copied from the flowfournier.com design system (project files: design-system/flowfournier-ds/tokens/tokens.css).
+ *
+ * flowfournier.com design system — tokens v0.1.0
+ * Source of truth for tokens.json (W3C Design Tokens format). Change both together.
+ * Theme: dark only (decided 2026-12-14). Every colour is defined under
+ * [data-theme="dark"] as well as :root so a light theme can be added later
+ * by adding a [data-theme="light"] block, without renaming anything.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ── Colour: ground and surfaces ─────────────────────────── */
+  --ff-color-bg:               #0a0a0a;                 /* page ground */
+  --ff-color-surface:          rgb(255 255 255 / 0.05); /* cards, inputs, idle chips */
+  --ff-color-surface-hover:    rgb(255 255 255 / 0.10); /* card and chip hover */
+  --ff-color-surface-inverse:  #ffffff;                 /* selected chip, primary button */
+  --ff-color-header:           rgb(10 10 10 / 0.72);    /* fixed header once the page scrolls */
+  --ff-color-scrim:            rgb(10 10 10 / 0.85);    /* over images, mobile menu */
+
+  /* ── Colour: text ────────────────────────────────────────── */
+  --ff-color-text:             #ffffff;                 /* 19.8:1 on bg */
+  --ff-color-text-secondary:   rgb(255 255 255 / 0.72); /* 10.2:1, body copy, descriptions */
+  --ff-color-text-muted:       rgb(255 255 255 / 0.55); /*  6.3:1, meta, dates, tags */
+  --ff-color-text-inverse:     #0a0a0a;                 /* on surface-inverse */
+
+  /* ── Colour: lines ───────────────────────────────────────── */
+  --ff-color-line:             rgb(255 255 255 / 0.10); /* 1.3:1, dividers between rows and sections (decorative) */
+  --ff-color-line-control:     rgb(255 255 255 / 0.40); /* 3.8:1, outlines of buttons, chips, fields */
+
+  /* ── Colour: signal ──────────────────────────────────────── */
+  --ff-color-accent:           #64ffda;                 /* the one mint: hover, cursor, live */
+  --ff-color-accent-soft:      rgb(100 255 218 / 0.30); /* text selection, cursor ring */
+  --ff-color-focus:            var(--ff-color-accent);
+  --ff-color-status-live:      var(--ff-color-accent);
+  --ff-color-status-building:  #ffc76b;                 /* in development */
+  --ff-color-status-idle:      var(--ff-color-text-muted); /* concept, archived, coming soon */
+  --ff-color-error:            #ff8a80;                 /* 8.7:1, form errors, always with words */
+
+  /* ── Gradient: the one signature ─────────────────────────── */
+  --ff-gradient-signature: linear-gradient(90deg, #ff3d00, #ffea00, #00c853, #00b0ff, #d500f9, #ff3d00);
+  --ff-gradient-media-fade: linear-gradient(to top, rgb(10 10 10 / 0.75), rgb(10 10 10 / 0));
+}
+
+:root {
+  /* ── Type ────────────────────────────────────────────────── */
+  --ff-font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --ff-weight-light:   300;
+  --ff-weight-regular: 400;
+  --ff-weight-medium:  500;
+
+  /* size / line-height pairs, by role. Fluid between 390 and 1440 wide. */
+  --ff-text-display:     clamp(3.75rem, 2.914rem + 3.429vw, 6rem);    /* 60 → 96, page titles */
+  --ff-leading-display:  1;
+  --ff-tracking-display: -0.05em;
+  --ff-text-title:       clamp(1.875rem, 1.736rem + 0.571vw, 2.25rem); /* 30 → 36, section titles */
+  --ff-leading-title:    1.15;
+  --ff-text-heading:     1.5rem;     /* 24, wordmark, lede, group headings */
+  --ff-leading-heading:  1.35;
+  --ff-text-subheading:  1.25rem;    /* 20, card titles */
+  --ff-leading-subheading: 1.4;
+  --ff-text-body-lg:     1.125rem;   /* 18, intro paragraphs */
+  --ff-leading-body-lg:  1.6;
+  --ff-text-body:        1rem;       /* 16, body, nav, buttons */
+  --ff-leading-body:     1.5;
+  --ff-text-small:       0.875rem;   /* 14, labels, descriptions in rows */
+  --ff-leading-small:    1.45;
+  --ff-text-caption:     0.75rem;    /* 12, badges, tech pills */
+  --ff-leading-caption:  1.35;
+  --ff-tracking-wordmark: 0.025em;
+  --ff-tracking-label:    0.05em;    /* uppercase labels only */
+
+  /* ── Space (4 px base) ───────────────────────────────────── */
+  --ff-space-3xs: 0.25rem; /*  4 */
+  --ff-space-2xs: 0.5rem;  /*  8 */
+  --ff-space-xs:  0.75rem; /* 12 */
+  --ff-space-sm:  1rem;    /* 16 */
+  --ff-space-md:  1.5rem;  /* 24 */
+  --ff-space-lg:  2rem;    /* 32 */
+  --ff-space-xl:  3rem;    /* 48 */
+  --ff-space-2xl: 4rem;    /* 64 */
+  --ff-space-3xl: 6rem;    /* 96 */
+
+  /* ── Layout ──────────────────────────────────────────────── */
+  --ff-container-max: 80rem;                         /* 1280 */
+  --ff-gutter:        clamp(1rem, 0.629rem + 1.524vw, 2rem); /* 16 → 32 */
+  --ff-measure:       42rem;                         /* 672, longest line of prose */
+  --ff-media-max:     48rem;                         /* 768 */
+  --ff-section-gap:   clamp(4rem, 3.257rem + 3.048vw, 6rem);   /* 64 → 96 */
+  --ff-header-height: 5rem;
+
+  /* ── Shape ───────────────────────────────────────────────── */
+  --ff-radius-none: 0;        /* buttons, chips, cards, fields: the site is square */
+  --ff-radius-pill: 999px;    /* tech pills, cursor, status dots */
+  --ff-border-width: 1px;
+  --ff-focus-width:  2px;
+  --ff-focus-offset: 3px;
+  --ff-blur-header:  12px;
+
+  /* ── Motion ──────────────────────────────────────────────── */
+  --ff-ease-reveal:   cubic-bezier(0.19, 1, 0.22, 1); /* expo-out: things arriving, moving */
+  --ff-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);   /* colour and opacity changes */
+  --ff-duration-quick:   300ms;   /* colour, border, fill on hover */
+  --ff-duration-settle:  700ms;   /* hover nudges, arrows, overlays */
+  --ff-duration-reveal:  1500ms;  /* letters, words, rows entering */
+  --ff-duration-ambient: 8s;      /* signature gradient loop */
+  --ff-stagger-letter:   50ms;
+  --ff-stagger-item:     150ms;
+  --ff-reveal-distance:  2rem;
+  --ff-hover-lift:       -0.5rem;
+  --ff-media-zoom:       1.05;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ff-duration-settle:  1ms;
+    --ff-duration-reveal:  1ms;
+    --ff-duration-ambient: 0s;
+    --ff-stagger-letter:   0ms;
+    --ff-stagger-item:     0ms;
+    --ff-reveal-distance:  0;
+    --ff-hover-lift:       0;
+    --ff-media-zoom:       1;
+  }
+}
