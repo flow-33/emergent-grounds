@@ -79,7 +79,7 @@ It runs the ritual, pairing, a reload, a tone warning, a cooldown, leaving, and 
 
 It runs as the `emergent-grounds` service on Railway (one instance, sleeping off: the conversation needs a live server). It can't be a Vercel project like the other Briidges apps, because it needs a long-running server with Socket.io and in-memory rooms. Instead the service has a public Railway domain, and the hub's `vercel.json` rewrites `apps.briidges.world/emergent-grounds/*` to it.
 
-Vercel rewrites don't pass WebSocket upgrades through, so the client starts on HTTP long-polling and upgrades only when it can (`js/eg.js`). That is fine while the app runs as a single instance; more than one would need sticky sessions. On Railway it always listens on 8080. Set `ANTHROPIC_API_KEY` there for Claude.
+Vercel rewrites don't pass WebSocket upgrades through, so the client uses HTTP long-polling only (`js/eg.js`). That is fine while the app runs as a single instance; more than one would need sticky sessions. On Railway it always listens on 8080. Set `ANTHROPIC_API_KEY` there for Claude.
 
 ## License
 
