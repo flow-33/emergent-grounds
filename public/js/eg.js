@@ -114,10 +114,10 @@
       notice('The conversation service could not load. Please refresh the page.', { kind: 'error', timeout: 0 });
       return null;
     }
-    // Start on HTTP long-polling and upgrade to a WebSocket only if the route allows it:
-    // apps.briidges.world reaches this server through a Vercel rewrite, which does not pass
-    // WebSocket upgrades through. Polling works there, and a direct connection still upgrades.
-    const socket = window.io({ path: `${BASE}socket.io`, transports: ['polling', 'websocket'] });
+    // HTTP long-polling only: apps.briidges.world reaches this server through a Vercel rewrite,
+    // which does not pass WebSocket upgrades through, so every upgrade attempt there fails and
+    // logs an error. Polling is fine for a conversation between two people on one instance.
+    const socket = window.io({ path: `${BASE}socket.io`, transports: ['polling'], upgrade: false });
     socket.request = (event, data = {}, timeoutMs = 15000) => new Promise((resolve) => {
       socket.timeout(timeoutMs).emit(event, data, (err, response) => {
         resolve(err ? { ok: false, error: 'timeout' } : response);
