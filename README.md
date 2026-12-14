@@ -30,11 +30,11 @@ Live at **https://apps.flowfournier.com/emergent-grounds/**, behind the hub in [
 - **Backend:** Node.js, Express and Socket.io (`server.js`). All state is in memory (`session-store.js`), so a restart ends open conversations.
 - **Identity:** each person gets a secret token kept in the browser tab's `sessionStorage`, so moving between pages, reloading or a phone briefly dropping its connection keeps them in the same conversation. A conversation is never refilled with a stranger.
 - **Moderation, in three layers:**
-  1. While typing: a tone check through the server, shown as a gentle note above the input.
-  2. On send: OpenAI's free moderation endpoint (`moderation.js`), with pattern matching as a fallback. A message that gets someone removed is never delivered.
-  3. Reflections and smart openings from an OpenAI chat model (`ai-moderator.js`), with built-in prompts as a fallback.
+  1. While typing: a quick pattern check, shown as a gentle note above the input.
+  2. On send: Claude Haiku scores the message (`moderation.js`), with pattern matching as a fallback. A message that gets someone removed is never delivered.
+  3. Reflections and smart openings from Claude Haiku (`ai-moderator.js`, through `llm.js`), with built-in prompts as a fallback.
 
-Without `OPENAI_API_KEY` everything still works, using the built-in reflections and pattern matching.
+Without `ANTHROPIC_API_KEY` everything still works, using the built-in reflections and pattern matching.
 
 ## Project structure
 
@@ -48,6 +48,7 @@ public/
 server.js         Express + Socket.io, served under BASE_PATH
 session-store.js  Participants, waiting pool and rooms
 moderation.js     Layer 2 harm detection
+llm.js            The Claude client used by both
 ai-moderator.js   Facilitator: interventions, reflections, openings
 ```
 
@@ -63,7 +64,7 @@ Open http://localhost:3000/emergent-grounds/ in two browser windows (or one norm
 
 ## Deploying
 
-It runs as the `emergent-grounds` service in the Railway project behind apps.flowfournier.com, following [PUBLISHING.md](https://github.com/flow-33/flowfournier-apps/blob/main/PUBLISHING.md): `PORT=8080`, no public domain, sleeping off (the conversation needs a live socket). Set `OPENAI_API_KEY` there for AI reflections.
+It runs as the `emergent-grounds` service in the Railway project behind apps.flowfournier.com, following [PUBLISHING.md](https://github.com/flow-33/flowfournier-apps/blob/main/PUBLISHING.md): no public domain, sleeping off (the conversation needs a live socket). On Railway it always listens on 8080. Set `ANTHROPIC_API_KEY` there for Claude.
 
 ## License
 

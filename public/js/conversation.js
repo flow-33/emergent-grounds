@@ -220,12 +220,12 @@
   // ── Tone check while typing ────────────────────────────────
   let toneTimer = null;
   const tone = $('tone');
-  async function checkTone() {
+  async function checkTone(final = false) {
     const text = input.value.trim();
-    if (text.length < 3) { state.lastTone = { text, harmful: false }; EG.hide(tone); return; }
-    const res = await socket.request('tone_check', { content: text }, 5000);
+    if (text.length < 3) { state.lastTone = { text, harmful: false, final }; EG.hide(tone); return; }
+    const res = await socket.request('tone_check', { content: text, final }, final ? 9000 : 5000);
     if (input.value.trim() !== text) return; // they kept typing
-    state.lastTone = { text, harmful: Boolean(res && res.isHarmful), message: res && res.message };
+    state.lastTone = { text, final, harmful: Boolean(res && res.isHarmful), message: res && res.message };
     if (state.lastTone.harmful) {
       tone.textContent = state.lastTone.message;
       EG.show(tone);
@@ -261,9 +261,11 @@
     const content = input.value.trim();
     if (!content || state.sending || state.ended || Date.now() < state.cooldownUntil) return;
 
-    if (state.lastTone.text !== content) {
+    if (state.lastTone.text !== content || !state.lastTone.final) {
       clearTimeout(toneTimer);
-      await checkTone();
+      sendButton.disabled = true;
+      await checkTone(true);
+      sendButton.disabled = false;
     }
     if (state.lastTone.harmful && state.lastTone.text === content) {
       const sendAnyway = await EG.confirm({

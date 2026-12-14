@@ -1,36 +1,18 @@
 /**
  * ai-moderator.js
- * Handles interaction with AI services (OpenAI/Claude) for conversation moderation
+ * The facilitator: interventions, reflections and conversation openings
  * 
  * Updated with layered moderation system:
  * - Layer 1: Client-side tone caution (TensorFlow.js) - implemented in public/js/harm-detection.js
- * - Layer 2: Server-side harm detection (OpenAI moderation, see moderation.js)
- * - Layer 3: Contextual + relational insight (OpenAI chat model) - enhanced here
+ * - Layer 2: Server-side harm detection (Claude scoring, see moderation.js)
+ * - Layer 3: Contextual + relational insight (Claude, see llm.js) - enhanced here
  */
 
-const { OpenAI } = require('openai');
 const moderation = require('./moderation');
+const llm = require('./llm');
 
-// gpt-3.5-turbo was shut down on 23 October 2026. Override with OPENAI_MODEL.
-const DEFAULT_MODEL = 'gpt-6-luna';
-
-// Initialize OpenAI client if API key is available
-let openai = null;
-let useOpenAI = true; // Flag to control whether to attempt using OpenAI
-
-try {
-  if (process.env.OPENAI_API_KEY) {
-    openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-      maxRetries: 1,
-      timeout: 20000
-    });
-    console.log('OpenAI client initialized successfully');
-  }
-} catch (error) {
-  console.error('Error initializing OpenAI client:', error.message);
-  useOpenAI = false;
-}
+// Reflections and smart openings come from Claude when ANTHROPIC_API_KEY is set (see llm.js).
+let useLLM = true; // turned off for the session if the account runs out of credit
 
 // Moderation tone types
 const TONE = {
@@ -306,7 +288,6 @@ class AIModerator {
    */
   async processMessage(roomId, message, options = {}) {
     console.log(`[AI Moderator] Processing message in room ${roomId}`);
-    console.log(`[AI Moderator] OpenAI client initialized: ${openai !== null}`);
     
     // Initialize room history if it doesn't exist
     if (!this.conversationHistory.has(roomId)) {
@@ -397,9 +378,9 @@ class AIModerator {
       // Reset counter
       this.messageCounter.set(roomId, 0);
       
-      // If OpenAI is available and we haven't had quota issues, try to use it
-      if (openai && useOpenAI) {
-        console.log(`[AI Moderator] Using OpenAI for reflection`);
+      // If Claude is available and we haven't had quota issues, try to use it
+      if (llm.isEnabled() && useLLM) {
+        console.log(`[AI Moderator] Using Claude for reflection`);
         try {
           const reflection = await this._generateAIReflection(history);
           console.log(`[AI Moderator] Generated AI reflection: ${reflection.content}`);
@@ -407,10 +388,10 @@ class AIModerator {
         } catch (error) {
           console.error('Error generating AI reflection:', error);
           
-          // If we hit a quota limit, disable OpenAI for future requests in this session
-          if (error.code === 'insufficient_quota') {
-            console.log(`[AI Moderator] OpenAI quota exceeded, disabling OpenAI for this session`);
-            useOpenAI = false;
+          // If we hit a quota limit, disable Claude for future requests in this session
+          if (error instanceof llm.Anthropic.AuthenticationError || error instanceof llm.Anthropic.PermissionDeniedError) {
+            console.log(`[AI Moderator] Claude rejected the API key, using built-in reflections for this session`);
+            useLLM = false;
           }
           
           // Fall back to random reflection if AI fails
@@ -418,8 +399,8 @@ class AIModerator {
           return this._getRandomReflection();
         }
       } else {
-        // Use random reflection if OpenAI is not available or disabled
-        console.log(`[AI Moderator] OpenAI not available or disabled, using random reflection`);
+        // Use random reflection if Claude is not available or disabled
+        console.log(`[AI Moderator] Claude not available or disabled, using random reflection`);
         return this._getRandomReflection();
       }
     }
@@ -551,8 +532,8 @@ class AIModerator {
     // Update the last suggestion time
     this.lastSuggestionTime.get(roomId).set(userId, now);
     
-    // If we have context and OpenAI is available, generate smart suggestions
-    if (context && openai && useOpenAI) {
+    // If we have context and Claude is available, generate smart suggestions
+    if (context && llm.isEnabled() && useLLM) {
       console.log(`[AI Moderator] Generating smart suggestions for user ${userId} based on conversation context`);
       
       return this._generateSmartSuggestions(context, userId, userHealth)
@@ -576,7 +557,7 @@ class AIModerator {
           };
         });
     } else {
-      // Get 3 random starters with a special message if no context or OpenAI not available
+      // Get 3 random starters with a special message if no context or Claude not available
       const shuffled = [...CONVERSATION_STARTERS].sort(() => 0.5 - Math.random());
       const starters = shuffled.slice(0, 3);
       
@@ -619,7 +600,7 @@ class AIModerator {
   }
   
   /**
-   * Generate smart suggestions based on conversation context using OpenAI
+   * Generate smart suggestions based on conversation context using Claude
    * @param {Array} context - Array of recent messages for context
    * @param {string} userId - The user identifier
    * @param {number} userHealth - The user's conversation health score
@@ -627,11 +608,10 @@ class AIModerator {
    * @private
    */
   async _generateSmartSuggestions(context, userId, userHealth) {
-    console.log(`[AI Moderator] Generating smart suggestions with OpenAI`);
+    console.log(`[AI Moderator] Generating smart suggestions with Claude`);
     
-    if (!openai) {
-      console.error('[AI Moderator] OpenAI client not initialized');
-      throw new Error('OpenAI client not initialized');
+    if (!llm.isEnabled()) {
+      throw new Error('Claude is not configured');
     }
     
     // Format conversation context for the AI
@@ -657,30 +637,19 @@ class AIModerator {
       ["I'm curious about your perspective on...", "That reminds me of a time when..."]`
     };
     
-    // Get model from environment variables or use default
-    const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
-    console.log(`[AI Moderator] Using model: ${model} for smart suggestions`);
-    
-    // Add retry logic
-    let maxRetries = 3;
+    let maxRetries = 2;
     let retryCount = 0;
     let lastError = null;
     
     while (retryCount < maxRetries) {
       try {
-        // Generate completion - REMOVED response_format parameter which might be causing issues
-        const response = await openai.chat.completions.create({
-          model: model,
-          messages: [systemPrompt, ...formattedContext],
-          max_completion_tokens: 400
+        const content = await llm.complete({
+          system: systemPrompt.content,
+          prompt: `The conversation so far:\n${llm.transcript(formattedContext)}`,
+          maxTokens: 1024,
+          timeoutMs: 15000
         });
-        
-        // Log token usage
-        console.log(`[AI Moderator] Token usage - Prompt: ${response.usage?.prompt_tokens}, Completion: ${response.usage?.completion_tokens}, Total: ${response.usage?.total_tokens}`);
-        
-        // Parse the JSON response
-        const content = (response.choices[0]?.message?.content || "").trim();
-        console.log(`[AI Moderator] Raw response content: "${content}"`); // Log the raw content
+        console.log(`[AI Moderator] Raw response content: "${content}"`);
         
         let suggestions;
         
@@ -1482,15 +1451,14 @@ class AIModerator {
   }
 
   /**
-   * Generate a reflection using OpenAI
+   * Generate a reflection using Claude
    * @private
    */
   async _generateAIReflection(messageHistory) {
-    console.log(`[AI Moderator] Generating AI reflection with OpenAI`);
+    console.log(`[AI Moderator] Generating AI reflection with Claude`);
     
-    if (!openai) {
-      console.error('[AI Moderator] OpenAI client not initialized');
-      throw new Error('OpenAI client not initialized');
+    if (!llm.isEnabled()) {
+      throw new Error('Claude is not configured');
     }
     
     // Check cache first
@@ -1503,32 +1471,6 @@ class AIModerator {
     
     this.cacheMisses++;
     console.log(`[AI Moderator] Cache miss. Total hits: ${this.cacheHits}, misses: ${this.cacheMisses}`);
-    
-    // Helper function to sanitize names for OpenAI API
-    const sanitizeName = (name) => {
-      if (!name) return undefined;
-      // Replace spaces and special characters with underscores, convert to lowercase
-      return name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-    };
-    
-    // Format conversation history for the AI
-    const formattedHistory = messageHistory.map(msg => {
-      const messageObj = {
-        role: msg.type === 'system' ? 'system' : 'user',
-        content: msg.content
-      };
-      
-      // Only add name for non-system messages, and sanitize it
-      if (msg.type !== 'system' && msg.name) {
-        messageObj.name = sanitizeName(msg.name);
-      }
-      
-      return messageObj;
-    });
-    
-    console.log(`[AI Moderator] Formatted message history for OpenAI:`, 
-      formattedHistory.map(m => ({ role: m.role, name: m.name, content_preview: m.content.substring(0, 30) }))
-    );
     
     // Add system prompt to guide the AI - refined for clarity while maintaining warmth
     const systemPrompt = {
@@ -1572,22 +1514,17 @@ class AIModerator {
     };
     
     // Get model from environment variables or use default
-    const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
-    console.log(`[AI Moderator] Using model: ${model}`);
-    
-    // Generate completion
-    const response = await openai.chat.completions.create({
-      model: model,
-      messages: [systemPrompt, ...formattedHistory],
-      max_completion_tokens: 300
+    const text = await llm.complete({
+      system: systemPrompt.content,
+      prompt: `The conversation so far:\n${llm.transcript(messageHistory.slice(-20))}\n\nWrite the facilitator's next reflection.`,
+      maxTokens: 1024,
+      timeoutMs: 15000
     });
-    
-    // Log token usage
-    console.log(`[AI Moderator] Token usage - Prompt: ${response.usage?.prompt_tokens}, Completion: ${response.usage?.completion_tokens}, Total: ${response.usage?.total_tokens}`);
+    if (!text) throw new Error('No reflection returned');
     
     const result = {
       type: 'system',
-      content: (response.choices[0]?.message?.content || "").trim(),
+      content: text,
       isModerator: true // Flag to distinguish moderator messages from system messages
     };
     

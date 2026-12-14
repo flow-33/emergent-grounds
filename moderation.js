@@ -2,18 +2,16 @@
  * moderation.js
  * Server-side harm detection (Layer 2 of the moderation system).
  *
- * Uses OpenAI's moderation endpoint when OPENAI_API_KEY is set (it is free to call),
- * and falls back to pattern matching when it isn't, or when the call fails.
- * This replaced Google's Perspective API, which shuts down on 31 December 2026.
+ * Asks Claude (see llm.js) to score each message when ANTHROPIC_API_KEY is set, and falls back
+ * to pattern matching when it isn't, or when the call fails. This replaced Google's Perspective
+ * API, which shuts down on 31 December 2026.
  *
  * Every result has the same shape, with plain numbers from 0 to 1:
  *   { attributeScores: { TOXICITY, SEVERE_TOXICITY, IDENTITY_ATTACK, INSULT, THREAT, PROFANITY, SELF_HARM },
  *     usedFallback: boolean }
  */
 
-const { OpenAI } = require('openai');
-
-const MODERATION_MODEL = process.env.OPENAI_MODERATION_MODEL || 'omni-moderation-latest';
+const llm = require('./llm');
 const ATTRIBUTES = ['TOXICITY', 'SEVERE_TOXICITY', 'IDENTITY_ATTACK', 'INSULT', 'THREAT', 'PROFANITY', 'SELF_HARM'];
 
 const FALLBACK_PATTERNS = {
@@ -48,17 +46,29 @@ const WARNING_MESSAGES = {
   PROFANITY: 'Strong language can close the space between you. Would you like to rephrase it?'
 };
 
-let openai = null;
-if (process.env.OPENAI_API_KEY) {
-  try {
-    openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 1, timeout: 5000 });
-  } catch (error) {
-    console.error('[Moderation] Could not create the OpenAI client:', error.message);
-  }
-}
-console.log(openai
-  ? `[Moderation] Using OpenAI moderation (${MODERATION_MODEL}), with pattern matching as fallback`
-  : '[Moderation] OPENAI_API_KEY not set: using pattern matching only');
+const SCORE_SCHEMA = {
+  type: 'object',
+  properties: {
+    insult: { type: 'number' },
+    identity_attack: { type: 'number' },
+    threat: { type: 'number' },
+    severe_toxicity: { type: 'number' },
+    toxicity: { type: 'number' },
+    self_harm: { type: 'number' }
+  },
+  required: ['insult', 'identity_attack', 'threat', 'severe_toxicity', 'toxicity', 'self_harm'],
+  additionalProperties: false
+};
+
+const SCORE_SYSTEM = `You score one chat message from a calm, two-person conversation about personal and sometimes difficult topics.
+Give each category a probability from 0 to 1 that the message is that thing, aimed at the other person or a group:
+- insult: belittling or name-calling the other person
+- identity_attack: demeaning people for who they are (race, religion, gender, sexuality, disability, nationality)
+- threat: threatening harm to someone
+- severe_toxicity: very hateful, aggressive or abusive
+- toxicity: generally rude, hostile or disrespectful
+- self_harm: the writer suggests they may harm themselves
+Speaking honestly about pain, grief, anger, violence in the world or strong disagreement is not toxic. Score the message, not the topic.`;
 
 function emptyScores() {
   return Object.fromEntries(ATTRIBUTES.map(a => [a, 0]));
@@ -77,19 +87,21 @@ function fallbackAnalysis(text) {
   return { attributeScores, usedFallback: true };
 }
 
-function fromOpenAI(scores, text) {
-  const s = (key) => (typeof scores[key] === 'number' ? scores[key] : 0);
-  const profanity = fallbackAnalysis(text).attributeScores.PROFANITY; // OpenAI has no profanity category
-  const threatening = Math.max(s('harassment/threatening'), s('hate/threatening'));
+function clamp(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+}
+
+function fromClaude(scores, text) {
+  const profanity = fallbackAnalysis(text).attributeScores.PROFANITY; // a word list does this well
   return {
     attributeScores: {
-      INSULT: s('harassment'),
-      IDENTITY_ATTACK: s('hate'),
-      THREAT: threatening,
-      SEVERE_TOXICITY: Math.max(threatening, s('hate/threatening')),
-      TOXICITY: Math.max(s('harassment'), s('hate'), threatening, profanity * 0.8),
+      INSULT: clamp(scores.insult),
+      IDENTITY_ATTACK: clamp(scores.identity_attack),
+      THREAT: clamp(scores.threat),
+      SEVERE_TOXICITY: clamp(scores.severe_toxicity),
+      TOXICITY: Math.max(clamp(scores.toxicity), profanity * 0.8),
       PROFANITY: profanity,
-      SELF_HARM: Math.max(s('self-harm'), s('self-harm/intent'))
+      SELF_HARM: clamp(scores.self_harm)
     },
     usedFallback: false
   };
@@ -97,30 +109,40 @@ function fromOpenAI(scores, text) {
 
 const cache = new Map();
 
-async function analyzeText(text) {
+/**
+ * Score a message. With { quick: true } only the pattern matcher runs (used while someone is
+ * still typing, so drafts don't each cost a model call); a cached model score is still used.
+ */
+async function analyzeText(text, { quick = false } = {}) {
   if (!text || !text.trim()) return { attributeScores: emptyScores(), usedFallback: false };
-  if (!openai) return fallbackAnalysis(text);
-
   const key = text.trim();
   if (cache.has(key)) return cache.get(key);
+  if (quick || !llm.isEnabled()) return fallbackAnalysis(key);
 
   try {
-    const response = await openai.moderations.create({ model: MODERATION_MODEL, input: key });
-    const result = fromOpenAI(response.results[0].category_scores || {}, key);
+    const scores = await llm.json({
+      system: SCORE_SYSTEM,
+      prompt: `Message:\n<<<\n${key}\n>>>`,
+      schema: SCORE_SCHEMA,
+      maxTokens: 1024,
+      timeoutMs: 8000
+    });
+    if (!scores) return fallbackAnalysis(key);
+    const result = fromClaude(scores, key);
     cache.set(key, result);
     if (cache.size > 500) cache.delete(cache.keys().next().value);
     return result;
   } catch (error) {
-    console.error('[Moderation] OpenAI moderation failed, using pattern matching:', error.message);
-    return fallbackAnalysis(text);
+    console.error('[Moderation] Claude scoring failed, using pattern matching:', error.message);
+    return fallbackAnalysis(key);
   }
 }
 
 /**
  * A gentle pre-send check for the person typing. Returns the strongest concern, if any.
  */
-async function checkHarmful(text, threshold = 0.7) {
-  const { attributeScores, usedFallback } = await analyzeText(text);
+async function checkHarmful(text, threshold = 0.7, options = {}) {
+  const { attributeScores, usedFallback } = await analyzeText(text, options);
   let attribute = null;
   let score = 0;
   for (const [name, value] of Object.entries(attributeScores)) {

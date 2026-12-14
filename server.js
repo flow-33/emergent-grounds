@@ -19,7 +19,10 @@ const aiModerator = require('./ai-moderator');
 const moderation = require('./moderation');
 
 const BASE_PATH = (process.env.BASE_PATH ?? '/emergent-grounds').replace(/\/+$/, '');
-const PORT = Number(process.env.PORT) || 3000;
+// The hub reaches every app at <service>.railway.internal:8080, so on Railway always listen on
+// 8080, even if Railway injected a different PORT. Elsewhere use PORT, or 3000 for local work.
+const ON_RAILWAY = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_PRIVATE_DOMAIN);
+const PORT = ON_RAILWAY ? 8080 : (Number(process.env.PORT) || 3000);
 const MAX_MESSAGE_LENGTH = 2000;
 
 // How long someone can be disconnected before we treat them as gone.
@@ -339,14 +342,16 @@ io.on('connection', (socket) => {
   });
 
   // Gentle check while someone types (Layer 1). Throttled per socket.
-  socket.on('tone_check', async ({ content } = {}, ack) => {
+  // While typing only the quick pattern check runs; `final` (just before sending) asks the model,
+  // and send_message then reuses that cached score.
+  socket.on('tone_check', async ({ content, final = false } = {}, ack) => {
     const now = Date.now();
-    if (typeof content !== 'string' || content.trim().length < 3 || now - lastToneCheck < 600) {
+    if (typeof content !== 'string' || content.trim().length < 3 || (!final && now - lastToneCheck < 600)) {
       return reply(ack, { isHarmful: false });
     }
     lastToneCheck = now;
     try {
-      const result = await moderation.checkHarmful(content.slice(0, MAX_MESSAGE_LENGTH), 0.7);
+      const result = await moderation.checkHarmful(content.slice(0, MAX_MESSAGE_LENGTH).trim(), 0.7, { quick: !final });
       reply(ack, { isHarmful: result.isHarmful, message: result.message, attribute: result.attribute, score: result.score });
     } catch {
       reply(ack, { isHarmful: false });
