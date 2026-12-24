@@ -482,29 +482,19 @@ main { display: block; }
 /* Candle. The flame follows the CodePen candle by kh-mamun (a white core with fire edges and a
    blue root); its flicker and lean, and the light around it, follow the Briidges fire element
    (Ember) and its colour, --el-fire. candle.js writes --flick (how bright, 0 to 1) and --fx (which
-   way it leans, -1 to 1). Fire is always seen against its own dusk, even by day: on paper, a pool
-   of dusk gathers around the candle as it catches. Night is dark already, so it needs none. */
-:root { --eg-dusk: 1; }
-:root[data-theme="night"] { --eg-dusk: 0; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="day"]) { --eg-dusk: 0; } }
+   way it leans, -1 to 1). By night the flame lights the dark around it. By day it follows the
+   Briidges pair "light outshines fire": in bright light you hardly see a flame, so nothing lands on
+   the paper. The flame turns pale gold, and the wax is lit from inside near the top, with a bright
+   melt pool. --eg-day (1 by day, 0 by night) blends the two in the rules below. */
+:root { --eg-day: 1; }
+:root[data-theme="night"] { --eg-day: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="day"]) { --eg-day: 0; } }
 .candle {
   --flick: 0.6; --fx: 0;
   position: relative; width: 6rem; height: 11rem; margin-block: var(--space-apart);
   background: none; border: 0; padding: 0; cursor: pointer; color: inherit;
   display: grid; justify-items: center; align-content: end;
 }
-.candle::before {
-  content: ""; position: absolute; left: 50%; bottom: -2rem; width: min(19rem, 86vw); height: 15rem;
-  transform: translateX(-50%) scale(0.6); border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side,
-    color-mix(in srgb, var(--ink) 86%, var(--el-fire)) 0,
-    color-mix(in srgb, color-mix(in srgb, var(--ink) 86%, var(--el-fire)) 88%, transparent) 38%,
-    color-mix(in srgb, color-mix(in srgb, var(--ink) 80%, var(--el-fire)) 40%, transparent) 70%,
-    transparent 100%);
-  opacity: 0;
-  transition: opacity var(--dur-trace) var(--ease-move), transform var(--dur-trace) var(--ease-settle);
-}
-.candle.is-lit::before { opacity: calc(var(--eg-dusk) * 0.94); transform: translateX(-50%) scale(1); }
 .candle-field {
   position: absolute; left: 50%; bottom: -4rem; width: min(24rem, 100vw); height: 24rem;
   transform: translateX(-50%); pointer-events: none; mix-blend-mode: screen;
@@ -512,12 +502,19 @@ main { display: block; }
 }
 .candle-body {
   position: relative; width: 2.25rem; height: 6.5rem;
-  border: 1px solid var(--line-strong); border-bottom: 0;
+  border: 1px solid color-mix(in srgb, var(--el-light) calc(var(--eg-day) * 30%), var(--line-strong)); border-bottom: 0;
   background: linear-gradient(to top, var(--paper-deep), transparent);
   transition:
     border-color var(--dur-quick) var(--ease-move),
     box-shadow var(--dur-slow) var(--ease-move);
 }
+/* by day, the melt pool at the top of the wax: a thin bright meniscus */
+.candle-body::before {
+  content: ""; position: absolute; left: 3px; right: 3px; top: -1px; height: 4px; border-radius: 0 0 50% 50%;
+  background: color-mix(in srgb, var(--el-light) 55%, white); opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease-move);
+}
+.candle.is-lit .candle-body::before { opacity: calc(var(--eg-day) * (0.5 + var(--flick) * 0.4)); }
 .candle-wick { position: relative; width: 1px; height: 0.6rem; background: var(--ink-faint); transition: background-color var(--dur-slow) var(--ease-move); }
 .candle:hover .candle-body { border-color: var(--teal); }
 .candle:focus-visible { outline: none; }
@@ -532,7 +529,11 @@ main { display: block; }
 .candle-flame {
   position: absolute; left: -0.42rem; bottom: 0; width: 0.84rem; height: 3.6rem;
   border-radius: 50% 50% 20% 20%;
-  background: linear-gradient(color-mix(in srgb, white 92%, var(--el-light)) 80%, transparent);
+  /* night: a white core; day: pale gold, deeper at the tip, so it holds on paper */
+  background: linear-gradient(
+    color-mix(in srgb, white calc(92% - var(--eg-day) * 37%), var(--el-light)) 0,
+    color-mix(in srgb, white calc(92% - var(--eg-day) * 14%), var(--el-light)) calc(80% - var(--eg-day) * 25%),
+    transparent calc(100% - var(--eg-day) * 8%));
   transform-origin: 50% 100%;
   transform:
     translateX(calc(var(--fx) * 1.5px))
@@ -543,7 +544,8 @@ main { display: block; }
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   box-shadow:
     0 0 12px 0 color-mix(in srgb, var(--el-fire) 50%, transparent),
-    0 -5px 4px 0 color-mix(in srgb, var(--el-fire) calc(50% + var(--flick) * 30%), transparent);
+    0 -5px 4px 0 color-mix(in srgb, var(--el-fire) calc(50% + var(--flick) * 30%), transparent),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--el-fire) calc(var(--eg-day) * 35%), transparent);
 }
 .candle-flame::after {
   /* the blue root of the flame */
@@ -558,20 +560,28 @@ main { display: block; }
 }
 .candle-halo {
   position: absolute; left: -1.6rem; bottom: -0.6rem; width: 3.2rem; height: 5.4rem;
-  border-radius: 50%; background: var(--el-fire); filter: blur(22px);
-  opacity: calc(0.12 + var(--flick) * 0.22);
+  border-radius: 50%; background: color-mix(in srgb, var(--el-light) calc(var(--eg-day) * 100%), var(--el-fire));
+  filter: blur(calc(22px - var(--eg-day) * 8px));
+  opacity: calc(0.12 + var(--flick) * 0.22 - var(--eg-day) * (0.02 + var(--flick) * 0.08));
   transform: translateX(calc(var(--fx) * 2px));
 }
 .candle.is-lit { cursor: default; }
 .candle.is-lit .candle-light { transform: scale(1); opacity: 1; }
-.candle.is-lit .candle-field { opacity: 1; }
+.candle.is-lit .candle-field { opacity: calc(1 - var(--eg-day)); }
 .candle.is-lit .candle-wick { background: color-mix(in srgb, var(--el-fire) 40%, var(--ink-faint)); }
-/* the wax takes the light from above, flickering with it */
-.candle.is-lit .candle-body {
-  border-color: color-mix(in srgb, var(--el-fire) calc(25% + var(--flick) * 25%), transparent);
-  box-shadow: inset 0 calc(8px + var(--flick) * 8px) calc(14px + var(--flick) * 10px) calc(-8px) color-mix(in srgb, var(--el-fire) calc(18% + var(--flick) * 22%), transparent);
+/* the wax takes the light from above, flickering with it: by night on its edges, by day from inside */
+.candle.is-lit .candle-body,
+.candle.is-lit:hover .candle-body {
+  --eg-wax-night: color-mix(in srgb, var(--el-fire) calc(25% + var(--flick) * 25%), transparent);
+  --eg-wax-day: color-mix(in srgb, var(--el-light) calc(35% + var(--flick) * 20%), var(--line-strong));
+  border-color: color-mix(in srgb, var(--eg-wax-day) calc(var(--eg-day) * 100%), var(--eg-wax-night));
+  background:
+    radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--el-light) calc(var(--eg-day) * (26% + var(--flick) * 18%)), transparent), transparent 70%),
+    linear-gradient(to top, var(--paper-deep), color-mix(in srgb, var(--el-light) calc(var(--eg-day) * 8%), color-mix(in srgb, var(--paper) calc(var(--eg-day) * 100%), transparent)));
+  box-shadow:
+    inset 0 calc(8px + var(--flick) * 8px) calc(14px + var(--flick) * 10px) calc(-8px) color-mix(in srgb, var(--el-fire) calc((1 - var(--eg-day)) * (18% + var(--flick) * 22%)), transparent),
+    0 -1px 0 0 color-mix(in srgb, var(--el-fire) calc(var(--eg-day) * (20% + var(--flick) * 25%)), transparent);
 }
-.candle.is-lit:hover .candle-body { border-color: color-mix(in srgb, var(--el-fire) calc(25% + var(--flick) * 25%), transparent); }
 /* without WebGL, the halo alone carries the light */
 .candle.no-field .candle-field { display: none; }
 
