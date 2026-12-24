@@ -24,6 +24,9 @@
     lastTone: { text: '', harmful: false, message: '' }
   };
 
+  // The garden behind the conversation grows and wanes with what is said (js/garden.js).
+  if (window.EGGarden) EGGarden.mount($('garden'));
+
   const socket = EG.connect();
   if (!socket) return;
 
@@ -50,6 +53,7 @@
     }
     applyState(res.state);
     (res.history || []).forEach((message) => render(message, { fromHistory: true }));
+    if (window.EGGarden) EGGarden.settle();
     if (res.starters) showStarters(res.starters);
     if (res.partnerLeft) showEnded();
     $('loading').classList.add('is-done');
@@ -112,6 +116,7 @@
         nudgeHealth(scoreMessage(message.content));
         afterParticipantMessage();
       }
+      if (window.EGGarden) EGGarden.message(message.content, { mine });
     } else if (message.isModerator) {
       el.classList.add('is-moderator');
       const label = document.createElement('span');

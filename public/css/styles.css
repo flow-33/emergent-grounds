@@ -859,3 +859,20 @@ main { display: block; }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2; }
 :root.vt-spread *, :root.vt-spread *::before, :root.vt-spread *::after { transition: none !important; }
+
+/* ── The garden behind the conversation ─────────────────────────
+   A watercolour meadow (js/garden.js) that grows and wanes with what is said.
+   The chat floats over it on frosted paper, so words stay easy to read. */
+.garden { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; display: block; }
+.chat {
+  --eg-glass: color-mix(in srgb, var(--paper) 82%, transparent);
+  --eg-glass-deep: color-mix(in srgb, var(--paper-deep) 88%, transparent);
+  --eg-glass-shade: color-mix(in srgb, var(--paper-shade) 90%, transparent);
+}
+.chat .chat-top, .chat .composer { background: var(--eg-glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.chat .message-text { background: var(--eg-glass-deep); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.chat .message.is-mine .message-text { background: var(--eg-glass-shade); }
+.chat .message.is-moderator { background: var(--eg-glass-deep); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.chat .message.is-system { background: var(--eg-glass); padding: var(--space-hair) var(--space-close); border-radius: var(--radius-pill); }
+.chat .message-meta { color: var(--ink-soft); }
+.chat .typing { color: var(--ink-soft); }
