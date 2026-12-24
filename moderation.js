@@ -69,6 +69,12 @@ const SCORE_SCHEMA = {
   additionalProperties: false
 };
 
+const HARM_SCHEMA = {
+  ...SCORE_SCHEMA,
+  properties: Object.fromEntries(Object.entries(SCORE_SCHEMA.properties).filter(([name]) => name !== 'kind' && name !== 'care')),
+  required: SCORE_SCHEMA.required.filter((name) => name !== 'kind' && name !== 'care')
+};
+
 const SCORE_SYSTEM = `You score one chat message from a calm, two-person conversation about personal and sometimes difficult topics.
 Give each category a probability from 0 to 1 that the message is that thing, aimed at the other person or a group:
 - insult: belittling or name-calling the other person
@@ -139,13 +145,22 @@ async function analyzeText(text, { quick = false } = {}) {
   if (quick || !llm.isEnabled()) return fallbackAnalysis(key);
 
   try {
-    const scores = await llm.json({
+    const ask = (schema) => llm.json({
       system: SCORE_SYSTEM,
       prompt: `Message:\n<<<\n${key}\n>>>`,
-      schema: SCORE_SCHEMA,
+      schema,
       maxTokens: 1024,
       timeoutMs: 8000
     });
+    let scores;
+    try {
+      scores = await ask(SCORE_SCHEMA);
+    } catch (error) {
+      // If the API ever refuses the garden fields, keep harm scoring from the model rather than patterns.
+      if (error && error.status !== 400) throw error;
+      console.error('[Moderation] Garden reading refused, scoring harm only:', error.message);
+      scores = await ask(HARM_SCHEMA);
+    }
     if (!scores) return fallbackAnalysis(key);
     const result = fromClaude(scores, key);
     cache.set(key, result);
