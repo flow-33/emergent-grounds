@@ -29,6 +29,9 @@ const MAX_MESSAGE_LENGTH = 2000;
 // Moving between pages takes a second; a phone that locks its screen can take much longer.
 const GRACE_MS = {
   waiting: 30_000,
+  // Someone who shared an invite link is probably off in WhatsApp sending it, with this tab
+  // in the background, so hold their place much longer.
+  invited: 15 * 60_000,
   threshold: 60_000,
   conversation: 120_000
 };
@@ -106,6 +109,7 @@ function stateFor(participant) {
     avatar: participant.avatar,
     identityOptions: participant.identityOptions,
     experienceLevel: participant.experienceLevel,
+    invite: participant.inviteCode,
     partner: publicIdentity(store.partnerOf(participant))
   };
 }
@@ -139,7 +143,7 @@ const reply = (ack, payload) => { if (typeof ack === 'function') ack(payload); }
 
 function scheduleLeave(participant) {
   clearTimeout(participant.leaveTimer);
-  const grace = GRACE_MS[participant.phase] ?? GRACE_MS.waiting;
+  const grace = participant.inviteCode ? GRACE_MS.invited : (GRACE_MS[participant.phase] ?? GRACE_MS.waiting);
 
   if (participant.phase === 'conversation') {
     participant.awayTimer = setTimeout(() => {
@@ -236,13 +240,45 @@ io.on('connection', (socket) => {
   });
 
   // The ritual is done: join the pool, or pair at once if someone is already waiting.
-  socket.on('ritual_complete', ({ token } = {}, ack) => {
+  // With an invite code, meet the person who sent the link; if they're gone, meet a stranger.
+  socket.on('ritual_complete', ({ token, invite } = {}, ack) => {
     let participant = store.getByToken(token);
     if (!participant || participant.phase === 'left') participant = store.createParticipant();
     bind(participant);
+    let room = null;
+    let inviteEnded = false;
+    if (invite) {
+      room = store.joinInvite(participant, invite);
+      inviteEnded = !room;
+    }
+    if (!room) room = store.enqueue(participant, isConnected);
+    reply(ack, { ok: true, state: stateFor(participant), inviteEnded });
+    if (room) announcePair(room);
+  });
+
+  // Someone waiting wants to meet a person they know: hold them for that person and give a code.
+  socket.on('create_invite', (_data, ack) => {
+    const participant = me();
+    if (!participant) return reply(ack, { ok: false, error: 'unknown' });
+    const code = store.createInvite(participant);
+    if (!code) return reply(ack, { ok: false, error: 'not_waiting', state: stateFor(participant) });
+    reply(ack, { ok: true, code });
+  });
+
+  socket.on('cancel_invite', (_data, ack) => {
+    const participant = me();
+    if (!participant) return reply(ack, { ok: false, error: 'unknown' });
+    store.cancelInvite(participant);
     const room = store.enqueue(participant, isConnected);
     reply(ack, { ok: true, state: stateFor(participant) });
     if (room) announcePair(room);
+  });
+
+  // The invited person opened the link: say whether it still works, and let the sender know.
+  socket.on('check_invite', ({ code } = {}, ack) => {
+    const inviter = store.inviterFor(code);
+    if (inviter) emitTo(inviter, 'invite_opened', {});
+    reply(ack, { ok: true, valid: Boolean(inviter) });
   });
 
   socket.on('choose_identity', ({ index, experienceLevel } = {}, ack) => {

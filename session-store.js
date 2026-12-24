@@ -48,6 +48,7 @@ class SessionStore {
     this.tokens = new Map();       // token -> pid
     this.rooms = new Map();        // roomId -> room
     this.waiting = [];             // pids that finished the ritual and wait for a partner
+    this.invites = new Map();      // invite code -> pid of the person who shared it
   }
 
   // ── Participants ──────────────────────────────────────────
@@ -65,7 +66,8 @@ class SessionStore {
       suggestionThreshold: 0.55,
       socketId: null,
       leaveTimer: null,
-      joinedConversation: false
+      joinedConversation: false,
+      inviteCode: null // set while they wait for someone they invited, instead of a stranger
     };
     this.participants.set(participant.pid, participant);
     this.tokens.set(participant.token, participant.pid);
@@ -87,6 +89,7 @@ class SessionStore {
     if (!participant) return null;
     clearTimeout(participant.leaveTimer);
     this.waiting = this.waiting.filter(id => id !== pid);
+    this._dropInvite(participant);
     this.participants.delete(pid);
     this.tokens.delete(participant.token);
     return participant;
@@ -101,6 +104,7 @@ class SessionStore {
   enqueue(participant, isConnected) {
     if (participant.roomId) return this.rooms.get(participant.roomId) || null;
     participant.phase = 'waiting';
+    if (participant.inviteCode) return null; // held for the person they invited
     if (!this.waiting.includes(participant.pid)) this.waiting.push(participant.pid);
 
     const partnerPid = this.waiting.find(pid => {
@@ -113,6 +117,51 @@ class SessionStore {
     const partner = this.participants.get(partnerPid);
     this.waiting = this.waiting.filter(pid => pid !== participant.pid && pid !== partnerPid);
     return this._createRoom(partner, participant);
+  }
+
+  // ── Invitations ───────────────────────────────────────────
+
+  /**
+   * Someone waiting chose to invite a person they know. They leave the stranger pool and
+   * wait for whoever opens their link. Returns the invite code, or null if they can't invite now.
+   */
+  createInvite(participant) {
+    if (participant.roomId || participant.phase !== 'waiting') return null;
+    if (!participant.inviteCode) {
+      participant.inviteCode = randomId(8);
+      this.invites.set(participant.inviteCode, participant.pid);
+    }
+    this.waiting = this.waiting.filter(pid => pid !== participant.pid);
+    return participant.inviteCode;
+  }
+
+  /** They'd rather meet a stranger after all: drop the link and rejoin the pool. */
+  cancelInvite(participant) {
+    this._dropInvite(participant);
+  }
+
+  /** The person waiting behind an invite code, if they are still waiting. */
+  inviterFor(code) {
+    if (typeof code !== 'string') return null;
+    const inviter = this.participants.get(this.invites.get(code));
+    if (!inviter || inviter.inviteCode !== code || inviter.roomId || inviter.phase !== 'waiting') return null;
+    return inviter;
+  }
+
+  /** Pair the person who opened an invite link with the one who sent it. Returns the room, or null. */
+  joinInvite(participant, code) {
+    const inviter = this.inviterFor(code);
+    if (!inviter || inviter === participant || participant.roomId) return null;
+    this._dropInvite(inviter);
+    this._dropInvite(participant);
+    this.waiting = this.waiting.filter(pid => pid !== participant.pid && pid !== inviter.pid);
+    return this._createRoom(inviter, participant);
+  }
+
+  _dropInvite(participant) {
+    if (!participant.inviteCode) return;
+    this.invites.delete(participant.inviteCode);
+    participant.inviteCode = null;
   }
 
   _createRoom(first, second) {
@@ -141,6 +190,7 @@ class SessionStore {
     participant.avatar = null;
     participant.identityOptions = [];
     participant.joinedConversation = false;
+    this._dropInvite(participant);
     participant.phase = 'waiting';
     if (!this.waiting.includes(participant.pid)) this.waiting.push(participant.pid);
   }

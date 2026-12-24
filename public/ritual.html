@@ -37,7 +37,7 @@
         <main class="ritual-stage" id="main">
             <section class="ritual-step" id="step-welcome" data-progress="0" aria-labelledby="welcome-title">
                 <h1 id="welcome-title">You are about to enter a space for shared presence.</h1>
-                <p class="lede">Before you meet the other person, let's take a minute to arrive.</p>
+                <p class="lede" id="welcome-text">Before you meet the other person, let's take a minute to arrive.</p>
                 <button class="button button-primary" type="button" id="btn-begin">Begin <span class="arrow" aria-hidden="true">→</span></button>
             </section>
 
@@ -81,6 +81,25 @@
                 <div class="pulse" aria-hidden="true"></div>
                 <p class="lede" id="waiting-text" aria-live="polite">You've arrived. As soon as another person finishes their arrival, you'll meet here.</p>
                 <p class="hint">Keep this page open. You can leave at any time.</p>
+
+                <div class="invite" id="invite" hidden>
+                    <div class="invite-offer" id="invite-offer">
+                        <p>This is meant to be lived with another person. Usually that's a stranger, but if there's someone you know you'd like to try it with, you can invite them to meet you here.</p>
+                        <button class="button" type="button" id="btn-invite">Invite someone you know</button>
+                    </div>
+                    <div class="invite-share" id="invite-share" hidden>
+                        <p>Send them this link. They'll take a minute to arrive, then you'll meet here. Strangers won't be paired with you while you wait for them.</p>
+                        <div class="invite-link">
+                            <label class="sr-only" for="invite-url">Invite link</label>
+                            <input class="field-input" id="invite-url" type="text" readonly>
+                            <button class="button button-primary" type="button" id="btn-copy-invite">Copy link</button>
+                        </div>
+                        <div class="invite-actions">
+                            <a class="text-link" id="invite-whatsapp" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
+                            <button class="text-link invite-cancel" type="button" id="btn-cancel-invite">Meet a stranger instead</button>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <section class="ritual-step" id="step-threshold" data-progress="4" aria-labelledby="threshold-title" hidden>

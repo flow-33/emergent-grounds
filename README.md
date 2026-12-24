@@ -49,6 +49,7 @@ public/
   css/tokens.css, css/motion.css Briidges tokens and motion recipes (copies, see above)
   css/styles.css                 The app's styles, built only from those tokens
 test/e2e-two-person.js           Two people end to end, at 390 and 1440 px
+test/e2e-invite.js               Inviting someone you know with a link
 server.js         Express + Socket.io, served under BASE_PATH
 session-store.js  Participants, waiting pool and rooms
 moderation.js     Layer 2 harm detection
@@ -74,6 +75,8 @@ node test/e2e-two-person.js http://localhost:3000/emergent-grounds/ /tmp/shots
 ```
 
 It runs the ritual, pairing, a reload, a tone warning, a cooldown, leaving, and a third person, and saves screenshots. Point it at the live URL to test the deployed app; `THEME=night` runs it in Night.
+
+`node test/e2e-invite.js <url> <folder>` checks the invite link the same way: offered after 10 seconds alone, strangers kept away while it's open, the friend meeting the sender, and an old link falling back to a stranger.
 
 ## Deploying
 
