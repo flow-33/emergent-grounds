@@ -322,7 +322,7 @@ function buildSprites(){
     else{c.beginPath();c.ellipse(36,36,6+v,28,0,0,TAU);c.fill()}
     SPR[shape][v]=alphaCanvas(simWash(maskOf(cv),S,S,seed+sprVer*3,.55),S,S);
   }
-  sprVer++;TINT.clear();
+  sprVer++;TINT.clear();WASH.clear();
 }
 function tinted(shape,v,col){const key=shape+v+'|'+(col[0]>>3)+','+(col[1]>>3)+','+(col[2]>>3);let t=TINT.get(key);
   if(!t){t=document.createElement('canvas');t.width=t.height=72;const c=t.getContext('2d');c.drawImage(SPR[shape][v],0,0);c.globalCompositeOperation='source-in';c.fillStyle=css(col);c.fillRect(0,0,72,72);
@@ -331,13 +331,22 @@ function tinted(shape,v,col){const key=shape+v+'|'+(col[0]>>3)+','+(col[1]>>3)+'
 function wash(c,shape,v,col,a,x,y,size,rot=0,sx=1){if(a<=.01||size<.5)return;const t=tinted(shape,v%3,col);c.save();c.globalAlpha=a;c.translate(x,y);c.rotate(rot);
   if(shape==='leaf'){const k=size/50;c.scale(k*sx,k);c.drawImage(t,-36,-64)}else{const k=size/(shape==='round'?38:56);c.scale(k*sx,k);c.drawImage(t,-36,-36)}c.restore()}
 // a big wash for the background: paint a shape, let the water spread it, tint it
+// The water's work (simWash) depends only on the shape, so it is done once per shape and size.
+// When the conversation moves, the washes are only re-tinted, which is quick: no hitch.
+const WASH=new Map();let washSize='';
 function bgWash(c,W,H,paint,col,a,seed,scale=4,spread=1){
-  const M=10,iw=Math.ceil(W/scale),ih=Math.ceil(H/scale),w=iw+2*M,h=ih+2*M,cv=document.createElement('canvas');cv.width=w;cv.height=h;const m=cv.getContext('2d');
-  m.translate(M,M);m.scale(1/scale,1/scale);m.fillStyle='#fff';m.strokeStyle='#fff';
-  // what touches the edge of the page keeps going past it, so the edge isn't a dry rim
-  m.save();m.translate(-W*.02,0);m.scale(1.04,1);paint(m);m.restore();
-  const al=alphaCanvas(simWash(maskOf(cv),w,h,seed,spread),w,h),k=al.getContext('2d');k.globalCompositeOperation='source-in';k.fillStyle=css(col);k.fillRect(0,0,w,h);
-  c.save();c.globalAlpha=a;c.imageSmoothingQuality='high';c.drawImage(al,M,M,iw,ih,0,0,iw*scale,ih*scale);c.restore();
+  const M=10,iw=Math.ceil(W/scale),ih=Math.ceil(H/scale),w=iw+2*M,h=ih+2*M;
+  const size=W+'x'+H;if(size!==washSize){WASH.clear();washSize=size}
+  const key=seed+'|'+scale+'|'+spread+'|'+(paint.key||'');
+  let e=WASH.get(key);
+  if(!e){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const m=cv.getContext('2d');
+    m.translate(M,M);m.scale(1/scale,1/scale);m.fillStyle='#fff';m.strokeStyle='#fff';
+    // what touches the edge of the page keeps going past it, so the edge isn't a dry rim
+    m.save();m.translate(-W*.02,0);m.scale(1.04,1);paint(m);m.restore();
+    const mask=alphaCanvas(simWash(maskOf(cv),w,h,seed,spread),w,h),tint=document.createElement('canvas');tint.width=w;tint.height=h;
+    e={mask,tint,tc:tint.getContext('2d')};WASH.set(key,e)}
+  const k=e.tc;k.globalCompositeOperation='copy';k.drawImage(e.mask,0,0);k.globalCompositeOperation='source-in';k.fillStyle=css(col);k.fillRect(0,0,w,h);
+  c.save();c.globalAlpha=a;c.imageSmoothingQuality='high';c.drawImage(e.tint,M,M,iw,ih,0,0,iw*scale,ih*scale);c.restore()
 }
 // ink that is drawn, then softens a little into the paper
 function inkLine(c,pts,w0,w1,col,a=.92,jit=.35){const d=TUNE.dilute??.3;
@@ -530,10 +539,13 @@ const D={
   },
   draw(){
     const st=STYLES[G.style],c=this.c,W=this.W,H=this.H,V=G.V,hz=this.hz(),fg=this.fg();
-    const key=[G.style,C.night,Math.round(V*16),Math.round(this.wet*4),W,H,sprVer,JSON.stringify(TUNE)].join('|');
-    if(this.bgKey!==key){const dpr=Math.min(2,devicePixelRatio||1);this.bg.width=Math.round(W*dpr);this.bg.height=Math.round(H*dpr);
-      this.bgc.setTransform(dpr,0,0,dpr,0,0);st.bg(this.bgc,W,H,hz,fg,V,this);this.bgKey=key}
-    c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(this.bg,0,0);c.restore();
+    const key=[G.style,C.night,Math.round(V*40),Math.round(this.wet*10),W,H,sprVer,JSON.stringify(TUNE)].join('|');
+    if(this.bgKey!==key){
+      // every wash is made at a quarter of the page's size, so the background is put together at that size too
+      // and stretched once: sixteen times fewer pixels to blend when the conversation moves.
+      const bw=Math.ceil(W/4),bh=Math.ceil(H/4);if(this.bg.width!==bw||this.bg.height!==bh){this.bg.width=bw;this.bg.height=bh}
+      this.bgc.setTransform(bw/W,0,0,bh/H,0,0);st.bg(this.bgc,W,H,hz,fg,V,this);this.bgKey=key}
+    c.save();c.imageSmoothingQuality='high';c.drawImage(this.bg,0,0,W,H);c.restore();
     st.P=st.P||st.pal();
     st.sky(c,W,H,hz,V,this);
     const trees=this.trees.map((t,k)=>this.treeGeom(t,k===0?W*.13:W*.87,hz-H*.015,H*.085,this.tg[t.owner]));
@@ -574,8 +586,10 @@ window.EGGarden={
     document.addEventListener('visibilitychange',()=>{running=!document.hidden;if(running)start()});
     if(fit(D))D.draw();start()},
   // a participant's message: mine is true for this reader's own words
-  message(text,{mine=false}={}){
-    const tag=guess(text),q=Q[tag]??.4,a=mine?0:1;
+  // reading is the facilitator's { kind, care } from the server; without it, a light guess from the words
+  message(text,{mine=false,reading=null}={}){
+    const ok=reading&&KIND.hasOwnProperty(reading.kind)&&Number.isFinite(reading.care);
+    const tag=ok?reading.kind:guess(text),q=ok?clamp(reading.care,-1,1):(Q[tag]??.4),a=mine?0:1;
     G.T=clamp(G.T+(q>0?q*.12:q*.26),.04,1);if(q>=.3)G.good[a]++;
     D.onMessage({a,q,tag,t:text});
     return {tag,q};

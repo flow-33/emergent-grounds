@@ -116,7 +116,7 @@
         nudgeHealth(scoreMessage(message.content));
         afterParticipantMessage();
       }
-      if (window.EGGarden) EGGarden.message(message.content, { mine });
+      if (window.EGGarden) EGGarden.message(message.content, { mine, reading: message.garden });
     } else if (message.isModerator) {
       el.classList.add('is-moderator');
       const label = document.createElement('span');
