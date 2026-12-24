@@ -401,6 +401,14 @@ io.on('connection', (socket) => {
       content
     };
 
+    // How the message tends the conversation, for the garden behind it. The same scoring call the
+    // guardian uses below (it is cached), so this costs nothing extra.
+    try {
+      message.garden = moderation.gardenReading(content, await moderation.analyzeText(content));
+    } catch {
+      message.garden = moderation.gardenReading(content);
+    }
+
     let delivered = false;
     const deliver = () => {
       if (delivered) return;

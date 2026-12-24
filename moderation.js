@@ -46,6 +46,13 @@ const WARNING_MESSAGES = {
   PROFANITY: 'Strong language can close the space between you. Would you like to rephrase it?'
 };
 
+// What the message does for the conversation, for the garden behind it (public/js/garden.js).
+const GARDEN_KINDS = ['opening', 'question', 'share', 'vulnerable', 'listening', 'warm', 'repair', 'insight',
+  'flat', 'defensive', 'dismissive', 'hostile'];
+// How much each kind tends to feed the conversation, from -1 to 1, when no model is there to say.
+const GARDEN_CARE = { opening: 0.3, question: 0.6, share: 0.65, vulnerable: 0.9, listening: 0.7, warm: 0.85, repair: 0.8,
+  insight: 0.9, flat: -0.1, defensive: -0.35, dismissive: -0.5, hostile: -0.9 };
+
 const SCORE_SCHEMA = {
   type: 'object',
   properties: {
@@ -54,9 +61,11 @@ const SCORE_SCHEMA = {
     threat: { type: 'number' },
     severe_toxicity: { type: 'number' },
     toxicity: { type: 'number' },
-    self_harm: { type: 'number' }
+    self_harm: { type: 'number' },
+    kind: { type: 'string', enum: GARDEN_KINDS },
+    care: { type: 'number' }
   },
-  required: ['insult', 'identity_attack', 'threat', 'severe_toxicity', 'toxicity', 'self_harm'],
+  required: ['insult', 'identity_attack', 'threat', 'severe_toxicity', 'toxicity', 'self_harm', 'kind', 'care'],
   additionalProperties: false
 };
 
@@ -68,7 +77,15 @@ Give each category a probability from 0 to 1 that the message is that thing, aim
 - severe_toxicity: very hateful, aggressive or abusive
 - toxicity: generally rude, hostile or disrespectful
 - self_harm: the writer suggests they may harm themselves
-Speaking honestly about pain, grief, anger, violence in the world or strong disagreement is not toxic. Score the message, not the topic.`;
+Speaking honestly about pain, grief, anger, violence in the world or strong disagreement is not toxic. Score the message, not the topic.
+
+Then say what the message does for the conversation between the two people:
+- kind, the one that fits best: opening (a greeting or first step), question (a curious, open question), share (offers something of their own life),
+  vulnerable (says something hard or tender about themselves), listening (shows they heard the other person), warm (kindness or appreciation),
+  repair (owns a misstep or mends a rupture), insight (names something new they both now see), flat (short or empty, adds little),
+  defensive (protects themselves, deflects), dismissive (brushes the other person off), hostile (attacks the other person).
+- care, from -1 to 1: how much the message tends the conversation. 1 deepens trust and understanding, 0 neither helps nor harms,
+  -1 damages it. Honest disagreement said with respect is above 0.`;
 
 function emptyScores() {
   return Object.fromEntries(ATTRIBUTES.map(a => [a, 0]));
@@ -103,6 +120,8 @@ function fromClaude(scores, text) {
       PROFANITY: profanity,
       SELF_HARM: clamp(scores.self_harm)
     },
+    garden: GARDEN_KINDS.includes(scores.kind) && typeof scores.care === 'number' && Number.isFinite(scores.care)
+      ? { kind: scores.kind, care: Math.max(-1, Math.min(1, scores.care)) } : null,
     usedFallback: false
   };
 }
@@ -161,4 +180,25 @@ async function checkHarmful(text, threshold = 0.7, options = {}) {
   };
 }
 
-module.exports = { analyzeText, checkHarmful, fallbackAnalysis };
+/**
+ * What a message does for the conversation, for the garden: { kind, care } with care from -1 to 1.
+ * Uses the model's reading when there is one; otherwise a light reading of the words, with harm scores taking the lead.
+ */
+function gardenReading(text, analysis = {}) {
+  const scores = analysis.attributeScores || {};
+  const harm = Math.max(scores.TOXICITY || 0, scores.INSULT || 0, scores.IDENTITY_ATTACK || 0, scores.THREAT || 0, scores.SEVERE_TOXICITY || 0);
+  if (harm >= 0.7) return { kind: 'hostile', care: -Math.max(0.7, harm) };
+  if (analysis.garden) return analysis.garden;
+  const t = String(text || '').toLowerCase();
+  let kind = 'listening';
+  if (/\b(stupid|idiot|ridiculous|shut up|hate you|pathetic)\b/.test(t)) kind = 'hostile';
+  else if (/\b(whatever|you're wrong|nonsense|overthinking|so what)\b/.test(t)) kind = 'dismissive';
+  else if (/\b(sorry|apolog|unfair of me|i was wrong)\b/.test(t)) kind = 'repair';
+  else if (/\b(scared|afraid|never told|honestly i|hard to say|i feel)\b/.test(t)) kind = 'vulnerable';
+  else if (/\b(thank you|thanks|i love|i appreciate|that's beautiful)\b/.test(t)) kind = 'warm';
+  else if (t.includes('?')) kind = 'question';
+  else if (t.split(/\s+/).filter(Boolean).length < 4) kind = /^(hi|hello|hey)\b/.test(t) ? 'opening' : 'flat';
+  return { kind, care: GARDEN_CARE[kind] };
+}
+
+module.exports = { analyzeText, checkHarmful, fallbackAnalysis, gardenReading, GARDEN_KINDS };
