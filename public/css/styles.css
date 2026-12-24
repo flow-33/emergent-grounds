@@ -426,6 +426,22 @@ main { display: block; }
 .ritual-step .button { margin-top: var(--space-apart); min-width: 14rem; }
 .hint { font-size: var(--text-small); color: var(--ink-faint); min-height: 1.45em; transition: opacity var(--dur-quick) var(--ease-move); }
 
+/* Inviting someone you know, after a while with nobody */
+.invite {
+  width: 100%; margin-top: var(--space-apart); padding-top: var(--space-apart);
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.invite-offer, .invite-share { display: grid; justify-items: center; gap: var(--space-base); }
+.invite p { max-width: var(--measure); margin: 0; }
+.ritual-step .invite .button { margin-top: 0; }
+.invite-link { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-close); }
+.invite-link .field-input { font-size: max(16px, var(--text-small)); color: var(--ink-soft); text-overflow: ellipsis; }
+.ritual-step .invite-link .button { min-width: 0; }
+.invite-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-apart); }
+.invite-cancel { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+@media (max-width: 480px) { .invite-link { grid-template-columns: 1fr; } }
+
 /* Breathing */
 .breath {
   position: relative; width: min(60vw, 15rem); aspect-ratio: 1; display: grid; place-items: center;

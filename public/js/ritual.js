@@ -16,6 +16,26 @@
   let socket = null;
   let enteringConversation = false;
 
+  // ── Invitations ────────────────────────────────────────────
+  // After a while with nobody, the person waiting can invite someone they know.
+  // Whoever opens that link arrives through the same ritual, then meets them directly.
+  const INVITE_OFFER_DELAY = 10000;
+  const INVITE_KEY = 'eg.invite';
+  const session = {
+    get: (key) => { try { return sessionStorage.getItem(key); } catch { return null; } },
+    set: (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* private mode */ } },
+    clear: (key) => { try { sessionStorage.removeItem(key); } catch { /* private mode */ } }
+  };
+  const linkParams = new URLSearchParams(window.location.search);
+  if (linkParams.get('invite')) {
+    session.set(INVITE_KEY, linkParams.get('invite'));
+    // Keep the address clean, so a reload or "find someone new" later doesn't reuse it.
+    history.replaceState(null, '', window.location.pathname);
+  }
+  let invitedBy = session.get(INVITE_KEY); // the code of the person who invited us, if any
+  const waitingTextDefault = $('waiting-text').textContent;
+  let inviteTimer = null;
+
   function setProgress(index) {
     progressItems.forEach((item, i) => {
       item.classList.toggle('is-done', i < index);
@@ -54,6 +74,9 @@
       EG.notice('The other person stepped away before you met. Waiting for someone new.');
       go('waiting');
     });
+    socket.on('invite_opened', () => {
+      if (current === steps.waiting) $('waiting-text').textContent = "They've opened your link and are arriving now. You'll meet here in a minute.";
+    });
     socket.on('superseded', () => {
       EG.notice('This conversation continued in another tab.', { timeout: 0 });
     });
@@ -63,8 +86,10 @@
   function applyState(state) {
     if (!state) return;
     if (state.token) EG.token.set(state.token);
+    if (state.phase !== 'waiting') resetInvite();
     if (state.phase === 'waiting') {
       go('waiting');
+      whileWaiting(state);
     } else if (state.phase === 'threshold') {
       if (state.name) {
         window.location.href = 'conversation';
@@ -76,6 +101,76 @@
       window.location.href = 'conversation';
     }
   }
+
+  function whileWaiting(state) {
+    clearTimeout(inviteTimer);
+    if (state.invite) { showInviteLink(state.invite); return; }
+    if (!$('invite-share').hidden) return; // already showing a link
+    inviteTimer = setTimeout(() => {
+      if (current === steps.waiting) EG.show($('invite'));
+    }, INVITE_OFFER_DELAY);
+  }
+
+  function resetInvite() {
+    clearTimeout(inviteTimer);
+    $('invite').hidden = true;
+    $('invite-offer').hidden = false;
+    $('invite-share').hidden = true;
+    $('waiting-text').textContent = waitingTextDefault;
+  }
+
+  function inviteUrl(code) {
+    return new URL(`ritual?invite=${encodeURIComponent(code)}`, window.location.href).href;
+  }
+
+  function showInviteLink(code) {
+    const url = inviteUrl(code);
+    $('invite-url').value = url;
+    const text = `Would you meet me on Emergent Grounds? It's a quiet space for a real conversation. You take a minute to arrive, then we meet there: ${url}`;
+    $('invite-whatsapp').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    $('waiting-text').textContent = 'Waiting for the person you invited.';
+    EG.show($('invite'));
+    if ($('invite-share').hidden) EG.swap($('invite-offer'), $('invite-share'));
+  }
+
+  $('btn-invite').addEventListener('click', async () => {
+    const button = $('btn-invite');
+    button.disabled = true;
+    const res = await socket.request('create_invite');
+    button.disabled = false;
+    if (!res || !res.ok) {
+      if (res && res.state) applyState(res.state);
+      else EG.notice("We couldn't make a link just now. Please try again.", { kind: 'error' });
+      return;
+    }
+    showInviteLink(res.code);
+    $('btn-copy-invite').focus({ preventScroll: true });
+  });
+
+  $('btn-copy-invite').addEventListener('click', async () => {
+    const button = $('btn-copy-invite');
+    const input = $('invite-url');
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(input.value);
+      copied = true;
+    } catch {
+      input.select();
+      try { copied = document.execCommand('copy'); } catch { copied = false; }
+    }
+    if (!copied) { input.select(); EG.notice('Select the link and copy it.'); return; }
+    button.textContent = 'Copied';
+    setTimeout(() => { button.textContent = 'Copy link'; }, 2000);
+  });
+  $('invite-url').addEventListener('focus', (event) => event.target.select());
+
+  $('btn-cancel-invite').addEventListener('click', async () => {
+    const res = await socket.request('cancel_invite');
+    if (!res || !res.ok) { EG.notice('That didn\'t go through. Please try again.', { kind: 'error' }); return; }
+    $('waiting-text').textContent = waitingTextDefault;
+    await EG.swap($('invite-share'), $('invite-offer'));
+    applyState(res.state);
+  });
 
   // ── Step 1 → 2: breathe ─────────────────────────────────────
   $('btn-begin').addEventListener('click', () => {
@@ -131,12 +226,17 @@
     const s = ensureSocket();
     if (!s) { button.disabled = false; return; }
     go('waiting');
-    const res = await s.request('ritual_complete', { token: EG.token.get() });
+    const res = await s.request('ritual_complete', { token: EG.token.get(), invite: invitedBy || undefined });
     button.disabled = false;
     if (!res || !res.ok) {
       EG.notice("We couldn't reach the conversation space. Check your connection and try again.", { kind: 'error' });
       go('candle');
       return;
+    }
+    if (invitedBy) {
+      session.clear(INVITE_KEY);
+      invitedBy = null;
+      if (res.inviteEnded) EG.notice('The person who invited you has already left. You can meet someone new here instead.', { timeout: 10000 });
     }
     applyState(res.state);
   });
@@ -205,5 +305,16 @@
   });
   document.addEventListener('DOMContentLoaded', () => {
     if (EG.token.get()) ensureSocket();
+    if (invitedBy && !EG.token.get()) {
+      $('welcome-text').textContent = "Someone you know has invited you. Before you meet them, let's take a minute to arrive.";
+      const s = ensureSocket();
+      if (s) s.request('check_invite', { code: invitedBy }).then((res) => {
+        if (res && res.ok && !res.valid) {
+          session.clear(INVITE_KEY);
+          invitedBy = null;
+          $('welcome-text').textContent = "The person who invited you has already left. You can still arrive, and meet someone new.";
+        }
+      });
+    }
   });
 })();
