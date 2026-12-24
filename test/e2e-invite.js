@@ -132,7 +132,7 @@ async function ritual(page, url = `${BASE}ritual`) {
     const [dMet, sMet] = await Promise.all([visible(d, '#step-threshold', 15000), visible(s, '#step-threshold', 15000)]);
     check('and they meet the stranger who was waiting instead', dMet && sMet);
 
-    // "Meet a stranger instead" puts you back in the pool.
+    // "Wait for a stranger instead" puts you back in the pool.
     const e = await person(browser, 'e', 1440);
     await ritual(e);
     await visible(e, '#invite', 14000);
@@ -143,7 +143,7 @@ async function ritual(page, url = `${BASE}ritual`) {
     const f = await person(browser, 'f', 390);
     await ritual(f);
     const [eMet, fMet] = await Promise.all([visible(e, '#step-threshold', 15000), visible(f, '#step-threshold', 15000)]);
-    check('after "Meet a stranger instead", a stranger can meet them again', eMet && fMet);
+    check('after "Wait for a stranger instead", a stranger can meet them again', eMet && fMet);
   } catch (error) {
     check('run finished without an error', false, error.message.split('\n')[0]);
   } finally {
